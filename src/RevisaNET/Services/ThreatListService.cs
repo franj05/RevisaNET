@@ -1,4 +1,6 @@
-﻿using System.Net;
+﻿// RevisaNET · Francisco Reyes (franj05)
+// SPDX-License-Identifier: MIT
+using System.Net;
 using System.Net.Sockets;
 
 namespace RevisaNET.Services;
@@ -76,7 +78,7 @@ public sealed class ThreatListService
                     int read;
                     while ((read = await stream.ReadAsync(buffer, downloadToken)) != 0)
                     {
-                        if (content.Length + read > 10 * 1024 * 1024) throw new IOException("La lista excede 10 MB.");
+                        if (content.Length + read > 10 * 1024 * 1024) throw new IOException(T("lists.tooLarge"));
                         content.Write(buffer, 0, read);
                     }
                     string text = System.Text.Encoding.UTF8.GetString(content.ToArray());
@@ -88,11 +90,11 @@ public sealed class ThreatListService
                     if (File.Exists(destination)) File.Replace(temporary, destination, null);
                     else File.Move(temporary, destination);
                     temporary = null;
-                    results.Add(new(source.Name, true, $"Actualizada: {parsed.Count:N0} entradas."));
+                    results.Add(new(source.Name, true, T("lists.updated", parsed.Count)));
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
                 catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or FormatException or OperationCanceledException)
-                { results.Add(new(source.Name, false, $"No actualizada; se conserva el archivo anterior. {ex.Message}")); }
+                { results.Add(new(source.Name, false, T("lists.updateFailed", ex.Message))); }
                 finally { if (temporary is not null && File.Exists(temporary)) File.Delete(temporary); }
             }
             return results;
@@ -115,22 +117,22 @@ public sealed class ThreatListService
                 if (line.Length == 0) continue;
                 string[] parts = line.Split('/');
                 if (parts.Length > 2 || !parts[0].Any(c => c is '.' or ':') || !IPAddress.TryParse(parts[0], out var address))
-                    throw new FormatException($"Entrada IP inválida en línea {lineNumber}.");
+                    throw new FormatException(T("lists.invalidIp", lineNumber));
                 bool v6 = address.AddressFamily == AddressFamily.InterNetworkV6;
                 int bits = v6 ? 128 : 32;
                 int prefix = bits;
                 if (parts.Length == 2 && (!int.TryParse(parts[1], out prefix) || prefix < 0 || prefix > bits))
-                    throw new FormatException($"Prefijo CIDR inválido en línea {lineNumber}.");
+                    throw new FormatException(T("lists.invalidPrefix", lineNumber));
                 if (address.IsIPv4MappedToIPv6)
                 {
-                    if (prefix < 96) throw new FormatException($"CIDR IPv4 mapeado inválido en línea {lineNumber}.");
+                    if (prefix < 96) throw new FormatException(T("lists.invalidMapped", lineNumber));
                     address = address.MapToIPv4(); prefix -= 96; bits = 32; v6 = false;
                 }
                 var group = (v6, prefix);
                 if (!result.networks.TryGetValue(group, out var set)) result.networks[group] = set = [];
                 if (set.Add(Value(address) & Mask(bits, prefix))) result.Count++;
             }
-            if (result.Count == 0) throw new FormatException("La lista está vacía o no contiene IPs válidas.");
+            if (result.Count == 0) throw new FormatException(T("lists.empty"));
             return result;
         }
         public bool Contains(IPAddress address)

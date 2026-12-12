@@ -1,4 +1,6 @@
-# Verificación de listas locales
+﻿# Verificación de listas locales
+
+**Proyecto: Francisco Reyes (franj05)**
 
 La solución Release supera **66 pruebas**, sin errores ni omisiones. Las pruebas de la antigua API se retiraron y se sustituyeron por pruebas de evaluación local y actualización.
 

@@ -1,3 +1,5 @@
+﻿// RevisaNET · Francisco Reyes (franj05)
+// SPDX-License-Identifier: MIT
 namespace RevisaNET;
 
 public sealed record ApplicationOptions(bool Demo = false, bool ShowAll = false, bool Dns = true,
@@ -17,17 +19,17 @@ public sealed record ApplicationOptions(bool Demo = false, bool ShowAll = false,
                 "--once" => options with { Samples = 1 },
                 "--samples" => options with { Samples = Number(args, ref i, false) },
                 "--details" => options with { ProcessId = Number(args, ref i, true) },
-                _ => throw new ArgumentException($"Opción desconocida: {args[i]}. Abre la aplicación sin argumentos para usar el menú.")
+                _ => throw new ArgumentException(T("options.unknown", args[i]))
             };
         }
-        if (options.Demo && options.Inventory) throw new ArgumentException("El inventario consulta puertos reales y no se combina con la demostración.");
+        if (options.Demo && options.Inventory) throw new ArgumentException(T("options.mixed"));
         return options;
     }
 
     private static int Number(string[] args, ref int index, bool allowZero)
     {
         if (++index >= args.Length || !int.TryParse(args[index], out int value) || value < (allowZero ? 0 : 1))
-            throw new ArgumentException(allowZero ? "Especifica un PID válido (0 o mayor)." : "Especifica un número de muestras mayor que cero.");
+            throw new ArgumentException(allowZero ? T("options.pid") : T("options.samples"));
         return value;
     }
 }

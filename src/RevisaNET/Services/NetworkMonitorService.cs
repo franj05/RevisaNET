@@ -1,3 +1,5 @@
+﻿// RevisaNET · Francisco Reyes (franj05)
+// SPDX-License-Identifier: MIT
 using System.Diagnostics;
 using System.Net;
 using System.Net.NetworkInformation;
@@ -48,7 +50,7 @@ public sealed class NetworkMonitorService : IDisposable
                 try
                 {
                     session.Source.Process();
-                    if (!disposing) Volatile.Write(ref captureFailure, new InvalidOperationException("La sesión ETW terminó inesperadamente."));
+                    if (!disposing) Volatile.Write(ref captureFailure, new InvalidOperationException(T("etw.ended")));
                 }
                 catch (Exception ex) when (disposing) { _ = ex; }
                 catch (Exception ex) { Volatile.Write(ref captureFailure, ex); }
@@ -99,6 +101,6 @@ public sealed class NetworkMonitorService : IDisposable
     {
         disposing = true;
         session.Dispose(); // Only stops this uniquely named session; other ETW tools are untouched.
-        if (!capture.Wait(TimeSpan.FromSeconds(5))) Volatile.Write(ref captureFailure, new TimeoutException("ETW tardó en detenerse."));
+        if (!capture.Wait(TimeSpan.FromSeconds(5))) Volatile.Write(ref captureFailure, new TimeoutException(T("etw.stopTimeout")));
     }
 }

@@ -1,3 +1,5 @@
+﻿// RevisaNET · Francisco Reyes (franj05)
+// SPDX-License-Identifier: MIT
 using System.Net;
 using System.Security.Principal;
 using RevisaNET.Models;
@@ -27,7 +29,7 @@ public static class MonitorApplication
             if (options.Inventory) return new(await InventoryAsync(options, inspector, stop.Token));
             if (!options.Demo && !IsAdministrator())
             {
-                AnsiConsole.MarkupLine("[yellow]Para medir tráfico, abre RevisaNET.exe como Administrador.[/]\nPuedes consultar puertos o probar la demostración desde el menú sin esos permisos.");
+                AnsiConsole.MarkupLine(T("monitor.admin"));
                 return new(1);
             }
             await using var security = new SecurityCheckerService(resolveDns: !options.Demo && options.Dns);
@@ -73,7 +75,7 @@ public static class MonitorApplication
                     if (stop.IsCancellationRequested) break;
                     if (nextSample.Elapsed < TimeSpan.FromSeconds(1)) continue;
                     nextSample.Restart();
-                    if (monitor?.CaptureFailure is { } failure) throw new InvalidOperationException($"Se interrumpió ETW: {failure}");
+                    if (monitor?.CaptureFailure is { } failure) throw new InvalidOperationException(T("monitor.interrupted", failure));
                     var snapshot = options.Demo ? DemoData.Create(tick) : monitor!.Sample();
                     if (!options.Demo && security.Warning is { } listWarning)
                         snapshot = snapshot with { Warning = string.Join(" · ", new[] { snapshot.Warning, listWarning }.OfType<string>()) };
@@ -89,14 +91,14 @@ public static class MonitorApplication
             }
 
             if (Console.IsOutputRedirected || options.Samples == 1) await LoopAsync(null);
-            else await AnsiConsole.Live(new Text("Preparando la sesión… M: menú · P: congelar vista")).AutoClear(false).StartAsync(ctx => LoopAsync(ctx));
+            else await AnsiConsole.Live(new Text(T("monitor.starting"))).AutoClear(false).StartAsync(ctx => LoopAsync(ctx));
             if (options.ProcessId is { } pid && !options.Demo && options.Samples == 1 && !stop.IsCancellationRequested)
                 await PrintDetailsAsync(inspector, pid, stop.Token);
             return new(0, returnedToMenu);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { return new(0, fromMenu); }
         catch (Exception ex)
-        { AnsiConsole.MarkupLine($"[red]No se pudo completar la consulta: {Markup.Escape(ex.Message)}[/]"); return new(1); }
+        { AnsiConsole.MarkupLine($"[red]{Markup.Escape(T("monitor.failed", ex.Message))}[/]"); return new(1); }
         finally { Console.CancelKeyPress -= cancel; }
     }
 
@@ -105,24 +107,24 @@ public static class MonitorApplication
         var result = new ConnectionTableReader().Read();
         var connections = result.Connections.Where(x => options.ProcessId is null || x.Key.ProcessId == options.ProcessId)
             .OrderBy(x => x.Key.ProcessId).ThenBy(x => x.Key.LocalPort).ToArray();
-        AnsiConsole.Write(new Rule("[cyan]CONEXIONES Y PUERTOS[/]"));
+        AnsiConsole.Write(new Rule($"[cyan]{T("inventory.title")}[/]"));
         await using var security = new SecurityCheckerService(resolveDns: false);
         var table = new Table().Border(TableBorder.Rounded).Expand().BorderColor(Color.Grey)
-            .AddColumn("Programa / PID").AddColumn("Dirección local").AddColumn("Destino").AddColumn("Tipo").AddColumn("Estado").AddColumn("Seguridad local");
+            .AddColumn(T("inventory.program")).AddColumn(T("inventory.local")).AddColumn(T("inventory.destination")).AddColumn(T("inventory.type")).AddColumn(T("inventory.state")).AddColumn(T("inventory.security"));
         foreach (var row in connections)
         {
             var key = row.Key;
             var risk = security.Get(key.RemoteAddress);
             var riskStyle = new Style(risk.Status == SecurityStatus.Suspicious ? Color.Red : Color.Silver);
             table.AddRow(new Text($"{inspector.GetName(key.ProcessId)} · {key.ProcessId}"), new Text(new IPEndPoint(key.LocalAddress, key.LocalPort).ToString()),
-                new Text(key.RemoteAddress is null ? "Sin destino remoto" : new IPEndPoint(key.RemoteAddress, key.RemotePort).ToString(), riskStyle),
+                new Text(key.RemoteAddress is null ? T("common.noRemote") : new IPEndPoint(key.RemoteAddress, key.RemotePort).ToString(), riskStyle),
                 new Text(key.Protocol), new Text(ConsoleRenderer.FriendlyState(row.State)), new Text(risk.Label, riskStyle));
         }
         AnsiConsole.Write(table);
-        AnsiConsole.Write(new Panel(new Text($"Total: {connections.Length} conexiones / puertos  ·  TCP: {connections.Count(x => x.Key.Protocol == "TCP")}  ·  UDP: {connections.Count(x => x.Key.Protocol == "UDP")}\n" +
-            $"Programas: {connections.Select(x => x.Key.ProcessId).Distinct().Count()}  ·  En escucha: {connections.Count(x => x.State == "LISTENING")}  ·  Establecidas: {connections.Count(x => x.State == "ESTABLISHED")}"))
-            .Header("Estadísticas del inventario").Border(BoxBorder.Rounded).BorderColor(Color.Cyan1));
-        if (connections.Length == 0) AnsiConsole.MarkupLine("[grey]No hay conexiones para esta selección.[/]");
+        AnsiConsole.Write(new Panel(new Text(T("inventory.totals", connections.Length, connections.Count(x => x.Key.Protocol == "TCP"), connections.Count(x => x.Key.Protocol == "UDP"),
+            connections.Select(x => x.Key.ProcessId).Distinct().Count(), connections.Count(x => x.State == "LISTENING"), connections.Count(x => x.State == "ESTABLISHED"))))
+            .Header(T("inventory.statistics")).Border(BoxBorder.Rounded).BorderColor(Color.Cyan1));
+        if (connections.Length == 0) AnsiConsole.MarkupLine(T("inventory.empty"));
         if (result.Warning is not null) AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(result.Warning)}[/]");
         if (security.Warning is { } warning) AnsiConsole.Write(new Text(warning, new Style(Color.Yellow)));
         if (options.ProcessId is { } pid) await PrintDetailsAsync(inspector, pid, token);
@@ -131,10 +133,10 @@ public static class MonitorApplication
 
     private static async Task PrintDetailsAsync(ProcessInspector inspector, int pid, CancellationToken token)
     {
-        AnsiConsole.Write(new Rule($"[cyan]DETALLE DEL PROCESO {pid}[/]"));
-        AnsiConsole.MarkupLine("[bold]Módulos cargados[/] [grey](no se atribuyen bytes a cada DLL)[/]");
+        AnsiConsole.Write(new Rule($"[cyan]{T("process.title", pid)}[/]"));
+        AnsiConsole.MarkupLine(T("process.modules"));
         foreach (string module in inspector.GetModules(pid)) AnsiConsole.WriteLine(module);
-        AnsiConsole.MarkupLine("[bold]Servicios alojados[/]");
+        AnsiConsole.MarkupLine(T("process.services"));
         foreach (string service in await inspector.GetServicesAsync(pid, token)) AnsiConsole.WriteLine(service);
     }
 }

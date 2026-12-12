@@ -1,4 +1,6 @@
-# Revisión de interfaz y navegación
+﻿# Revisión de interfaz y navegación
+
+**Proyecto: Francisco Reyes (franj05)**
 
 Fecha: 12 de diciembre de 2026. Diseño e implementación coordinados con UI Designer y UX Architect.
 

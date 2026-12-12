@@ -1,4 +1,6 @@
-﻿using System.Net;
+﻿// RevisaNET · Francisco Reyes (franj05)
+// SPDX-License-Identifier: MIT
+using System.Net;
 using System.Text;
 using RevisaNET.Services;
 

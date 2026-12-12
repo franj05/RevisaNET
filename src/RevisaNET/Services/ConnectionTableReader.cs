@@ -1,3 +1,5 @@
+﻿// RevisaNET · Francisco Reyes (franj05)
+// SPDX-License-Identifier: MIT
 using System.ComponentModel;
 using System.Net;
 using System.Runtime.InteropServices;
@@ -12,7 +14,7 @@ public sealed class ConnectionTableReader
 {
     public ConnectionTableResult Read()
     {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Se requiere Windows.");
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException(T("common.windows"));
         var rows = new List<ConnectionInfo>();
         var errors = new List<string>();
         foreach (var family in new[] { 2, 23 })
@@ -21,7 +23,7 @@ public sealed class ConnectionTableReader
             try { rows.AddRange(ReadTable(family, tcp)); }
             catch (Win32Exception ex) { errors.Add($"{(tcp ? "TCP" : "UDP")}/{(family == 2 ? "IPv4" : "IPv6")}: {ex.NativeErrorCode}"); }
         }
-        return new ConnectionTableResult(rows, errors.Count == 0 ? null : "Tabla incompleta: " + string.Join(", ", errors));
+        return new ConnectionTableResult(rows, errors.Count == 0 ? null : T("tables.incomplete") + string.Join(", ", errors));
     }
 
     private static IReadOnlyList<ConnectionInfo> ReadTable(int family, bool tcp)
@@ -41,7 +43,7 @@ public sealed class ConnectionTableReader
                 int count = Marshal.ReadInt32(buffer);
                 int rowSize = tcp ? (family == 2 ? 24 : 56) : (family == 2 ? 12 : 28);
                 if (count < 0 || count > (allocated - 4) / rowSize)
-                    throw new Win32Exception(13, "Tamaño inválido de tabla IP Helper.");
+                    throw new Win32Exception(13, T("tables.invalidSize"));
                 var result = new List<ConnectionInfo>(count);
                 for (int i = 0; i < count; i++)
                 {
@@ -61,7 +63,7 @@ public sealed class ConnectionTableReader
             }
             finally { Marshal.FreeHGlobal(buffer); }
         }
-        throw new Win32Exception(122, "La tabla de conexiones cambió repetidamente.");
+        throw new Win32Exception(122, T("tables.changed"));
     }
 
     private static uint Query(IntPtr buffer, ref int size, int family, bool tcp) => tcp

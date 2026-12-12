@@ -1,4 +1,6 @@
-# Revisión independiente de RevisaNET
+﻿# Revisión independiente de RevisaNET
+
+**Proyecto: Francisco Reyes (franj05)**
 
 > Informe histórico de la primera implementación. La evaluación por API fue sustituida por listas locales; consulta [ADR-002](docs/ADR-002-listas-locales.md) para el comportamiento actual.
 

@@ -1,5 +1,9 @@
 ﻿# RevisaNET
 
+**Autor y mantenedor: Francisco Reyes (franj05)**
+
+Copyright (c) 2026 Francisco Reyes (franj05) · [Licencia MIT](LICENSE)
+
 Consola para Windows que muestra qué programas descargan y suben más datos, con actualización cada segundo, menú interno y estadísticas de sesión.
 
 ## Abrir la aplicación
@@ -32,7 +36,24 @@ El menú requiere terminal interactiva. Con entrada o salida redirigida, la app 
 - **Ajustes:** DNS y duración del monitoreo. Todos los procesos están accesibles por páginas.
 - **Actualizar listas de IP peligrosas:** muestra carpeta, entradas y fecha de cada archivo y permite descargar las dos fuentes.
 - **Ayuda:** interpretación de datos y controles.
+- **Idioma / Language:** permite elegir Español o English para toda la interfaz.
+- **Acerca de / About:** información del autor, Francisco Reyes (franj05), usuario de GitHub `franj05` y enlace a su perfil.
 - **Salir:** cierra la aplicación.
+
+La autoría aparece dentro de **Acerca de**, sin ocupar los encabezados de monitoreo, inventario o ajustes. Los avisos de autoría del código, la licencia y los metadatos se conservan.
+
+## Español e inglés
+
+La aplicación inicia en español. En **Idioma / Language**, elige **Español** o **English**: los menús y las siguientes pantallas cambian al idioma elegido sin reiniciar. La selección dura hasta cerrar la aplicación; en el siguiente arranque vuelve a español.
+
+Los archivos de traducción están en:
+
+- `src/RevisaNET/locales/es.json`: interfaz en español.
+- `src/RevisaNET/locales/en.json`: interfaz en inglés.
+
+Se copian a la carpeta `locales` junto al ejecutable al compilar y publicar. Para ajustar una traducción, conserva las claves y los parámetros como `{0}` y `{1}` en ambos archivos. La aplicación usa el español como respaldo si falta una traducción en inglés. Las claves de Spectre, como `[bold]` y `[/]`, definen el formato y deben mantenerse balanceadas.
+
+Los nombres reales de procesos, IPs, puertos, rutas, protocolos y mensajes originales del sistema conservan sus valores; los textos propios de RevisaNET se traducen. La demostración también tiene nombres y alertas en ambos idiomas.
 
 Durante el monitoreo, **M** o **Q** vuelve al menú y detiene la sesión; **P** pausa/reanuda la pantalla. La captura y los acumulados continúan mientras la pantalla está pausada. Una nueva sesión reinicia los acumulados. **Ctrl+C** cancela la operación y libera su sesión ETW.
 
@@ -68,6 +89,12 @@ Las listas pueden editarse manualmente: una IP o red CIDR IPv4/IPv6 por línea. 
 DNS inverso sigue siendo opcional, asíncrono y solo sirve para mostrar nombres; no decide si una IP es peligrosa. Se desactiva en Ajustes. Ninguna IP destino se envía a servicios de reputación. La demostración mantiene alertas ficticias identificadas como simuladas.
 
 ## Desarrollo y estructura
+
+Consulta [CONTRIBUTING.MD](CONTRIBUTING.MD) para preparar y enviar mejoras mediante un pull request. Las contribuciones se incorporan bajo la licencia MIT del proyecto.
+
+Conserva la atribución a **Francisco Reyes (franj05)** y los avisos de licencia al redistribuir el código. Los colaboradores pueden añadir su crédito sin eliminar la autoría original.
+
+El código original de RevisaNET se distribuye bajo la [licencia MIT](LICENSE). Las dependencias y listas externas conservan sus autores y condiciones; consulta [THIRD_PARTY_NOTICES.MD](THIRD_PARTY_NOTICES.MD).
 
 `src/RevisaNET/` contiene menú, presentación, modelos y servicios. `tests/RevisaNET.Tests/` contiene las pruebas, `scripts/` la publicación y apertura y `docs/` las decisiones de arquitectura. `QA.md` documenta la revisión independiente original.
 

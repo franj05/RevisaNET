@@ -1,3 +1,5 @@
+﻿// RevisaNET · Francisco Reyes (franj05)
+// SPDX-License-Identifier: MIT
 using System.Net;
 using System.Net.Sockets;
 using RevisaNET.Models;

@@ -1,3 +1,5 @@
+﻿// RevisaNET · Francisco Reyes (franj05)
+// SPDX-License-Identifier: MIT
 using System.Net;
 using RevisaNET.Models;
 
@@ -15,6 +17,6 @@ public static class DemoData
         return NetworkSnapshot.Create([
             new(browser, (long)(2_500_000 * scale), 80_000), new(cloud, 400_000, 1_000_000), new(suspicious, 100_000, 10_000)
         ], [new(browser, "ESTABLISHED"), new(cloud, "DATAGRAMA"), new(suspicious, "ESTABLISHED"), new(listener, "LISTENING")],
-            TimeSpan.FromSeconds(1), pid => pid switch { 4100 => "Navegador de ejemplo", 4200 => "Copia en la nube", 4300 => "App de ejemplo (alerta ficticia)", _ => "Servidor local" });
+            TimeSpan.FromSeconds(1), pid => pid switch { 4100 => T("demo.browser"), 4200 => T("demo.cloud"), 4300 => T("demo.alert"), _ => T("demo.server") });
     }
 }

@@ -1,3 +1,5 @@
+﻿// RevisaNET · Francisco Reyes (franj05)
+// SPDX-License-Identifier: MIT
 namespace RevisaNET.Models;
 
 /// <summary>Totals across complete sampling intervals, independent of display refreshes and filters.</summary>

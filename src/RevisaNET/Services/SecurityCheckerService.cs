@@ -1,4 +1,6 @@
-﻿using System.Collections.Concurrent;
+﻿// RevisaNET · Francisco Reyes (franj05)
+// SPDX-License-Identifier: MIT
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading.Channels;
@@ -18,8 +20,8 @@ public sealed class SecurityCheckerService : IAsyncDisposable
     private readonly Channel<IPAddress> queue = Channel.CreateBounded<IPAddress>(128);
     private readonly CancellationTokenSource stop = new();
     private readonly Task[] workers;
-    public string Mode => lists.Complete ? "Seguridad: listas locales FireHOL + IPsum" : "Atención: listas locales incompletas";
-    public string? Warning => lists.Complete ? null : "Listas no disponibles: " + string.Join(", ", lists.Status.Where(x => x.Error is not null).Select(x => x.Name)) + ". Actualízalas desde el menú.";
+    public string Mode => lists.Complete ? T("risk.mode") : T("risk.incompleteMode");
+    public string? Warning => lists.Complete ? null : T("risk.warning", string.Join(", ", lists.Status.Where(x => x.Error is not null).Select(x => x.Name)));
 
     public SecurityCheckerService(ThreatListService? lists = null, bool resolveDns = true)
     {
@@ -30,7 +32,7 @@ public sealed class SecurityCheckerService : IAsyncDisposable
 
     public SecurityResult Get(IPAddress? address)
     {
-        if (address is null) return new(null, SecurityStatus.Special, "Sin destino remoto");
+        if (address is null) return new(null, SecurityStatus.Special, T("common.noRemote"));
         if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
         string? source = lists.Match(address);
         string? domain = null;
@@ -40,9 +42,9 @@ public sealed class SecurityCheckerService : IAsyncDisposable
             else if (domains.Count < 2048 && domains.TryAdd(address, "") && !queue.Writer.TryWrite(address)) domains.TryRemove(address, out _);
         }
         // List membership wins even for private/reserved addresses included by a source.
-        if (source is not null) return new(domain, SecurityStatus.Suspicious, $"IP PELIGROSA ({source})", source);
-        if (!lists.Complete) return new(domain, SecurityStatus.Unavailable, "Listas incompletas: sin verificar");
-        return new(domain, SecurityStatus.NotListed, "No incluida en listas");
+        if (source is not null) return new(domain, SecurityStatus.Suspicious, T("risk.source", source), source);
+        if (!lists.Complete) return new(domain, SecurityStatus.Unavailable, T("risk.incomplete"));
+        return new(domain, SecurityStatus.NotListed, T("risk.notListed"));
     }
 
     private async Task WorkerAsync()

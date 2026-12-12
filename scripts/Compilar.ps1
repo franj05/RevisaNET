@@ -1,4 +1,6 @@
-﻿param(
+﻿# RevisaNET · Francisco Reyes (franj05)
+# SPDX-License-Identifier: MIT
+param(
     [switch]$Autocontenido
 )
 

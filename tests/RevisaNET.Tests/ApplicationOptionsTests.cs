@@ -1,3 +1,5 @@
+﻿// RevisaNET · Francisco Reyes (franj05)
+// SPDX-License-Identifier: MIT
 namespace RevisaNET.Tests;
 
 public sealed class ApplicationOptionsTests

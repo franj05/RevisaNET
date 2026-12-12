@@ -1,4 +1,6 @@
-# ADR-002: evaluación local de destinos
+﻿# ADR-002: evaluación local de destinos
+
+**Proyecto: Francisco Reyes (franj05)**
 
 Se sustituye completamente la API de reputación por los archivos `list/firehol.txt` y `list/stamparm.txt`. No hay clave de API, puntuaciones ni solicitudes web por IP. DNS inverso permanece separado y opcional para mostrar nombres.
 

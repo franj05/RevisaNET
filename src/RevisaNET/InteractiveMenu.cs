@@ -1,57 +1,70 @@
+﻿// RevisaNET · Francisco Reyes (franj05)
+// SPDX-License-Identifier: MIT
 using RevisaNET.Services;
+using RevisaNET.Localization;
 using Spectre.Console;
 
 namespace RevisaNET;
 
 public static class InteractiveMenu
 {
-    private const string Monitor = "1  Monitorear consumo en tiempo real";
-    private const string Demo = "2  Probar con datos de demostración";
-    private const string Inventory = "3  Consultar conexiones y puertos";
-    private const string Process = "4  Explorar un proceso";
-    private const string Settings = "5  Ajustes";
-    private const string Lists = "6  Actualizar listas de IP peligrosas";
-    private const string Help = "7  Ayuda: entender la pantalla";
-    private const string Exit = "8  Salir";
-
+    private static readonly string[] menuKeys = ["menu.monitor", "menu.demo", "menu.inventory", "menu.process", "menu.settings", "menu.lists", "menu.help", "menu.language", "menu.about", "menu.exit"];
     public static async Task<int> RunAsync()
     {
         var options = new ApplicationOptions();
         while (true)
         {
             AnsiConsole.Clear();
-            AnsiConsole.Write(new Rule("[bold cyan]REVISA NET[/]"));
-            AnsiConsole.Write(new Panel(new Markup("[bold]Descubre qué programas usan tu conexión.[/]\n" +
-                "Elige una opción con [cyan]↑ ↓[/] y confirma con [cyan]Enter[/].\n" +
-                $"[grey]{(MonitorApplication.IsAdministrator() ? "Administrador · captura disponible" : "Sin elevación · demostración e inventario disponibles")}[/]"))
+            AnsiConsole.Write(new Rule("[bold cyan]RevisaNET[/]"));
+            AnsiConsole.Write(new Panel(new Markup(T("menu.welcome") + "\n[grey]" +
+                T(MonitorApplication.IsAdministrator() ? "menu.admin" : "menu.noAdmin") + "[/]"))
                 .Border(BoxBorder.Rounded).BorderColor(Color.Cyan1));
-            var choice = Choose("[bold]¿Qué quieres hacer?[/]", Monitor, Demo, Inventory, Process, Settings, Lists, Help, Exit);
+            var selected = Choose(T("menu.choose"), menuKeys.Select(key => T(key)).ToArray());
+            var choice = menuKeys[Array.FindIndex(menuKeys, key => T(key) == selected)];
             switch (choice)
             {
-                case Exit: return 0;
-                case Settings: options = Configure(options); break;
-                case Lists: await UpdateListsAsync(); break;
-                case Help: ShowHelp(); WaitForMenu(); break;
-                case Process:
+                case "menu.exit": return 0;
+                case "menu.settings": options = Configure(options); break;
+                case "menu.lists": await UpdateListsAsync(); break;
+                case "menu.help": ShowHelp(); WaitForMenu(); break;
+                case "menu.language": ChooseLanguage(); break;
+                case "menu.about": ShowAbout(); WaitForMenu(); break;
+                case "menu.process":
                     var pid = SelectProcess();
                     if (pid is not null)
                     {
-                        var action = Choose("[bold]Vista del proceso[/]", "Conexiones, módulos y servicios", "Medir su consumo en vivo", "Volver al menú");
-                        if (action != "Volver al menú")
+                        var action = Choose(T("menu.processView"), T("menu.processDetails"), T("menu.processLive"), T("common.back"));
+                        if (action != T("common.back"))
                         {
                             AnsiConsole.Clear();
-                            var result = await MonitorApplication.RunAsync(options with { ProcessId = pid, Inventory = action == "Conexiones, módulos y servicios" }, true);
+                            var result = await MonitorApplication.RunAsync(options with { ProcessId = pid, Inventory = action == T("menu.processDetails") }, true);
                             if (!result.ReturnedToMenu) WaitForMenu();
                         }
                     }
                     break;
                 default:
                     AnsiConsole.Clear();
-                    var session = await MonitorApplication.RunAsync(options with { Demo = choice == Demo, Inventory = choice == Inventory, ProcessId = null }, true);
+                    var session = await MonitorApplication.RunAsync(options with { Demo = choice == "menu.demo", Inventory = choice == "menu.inventory", ProcessId = null }, true);
                     if (!session.ReturnedToMenu) WaitForMenu();
                     break;
             }
         }
+    }
+
+    public static void ChooseLanguage()
+    {
+        AnsiConsole.Clear();
+        AnsiConsole.Write(new Rule("[cyan]Idioma / Language[/]"));
+        AnsiConsole.MarkupLine(T("language.scope"));
+        var choice = Choose(T("language.title"), "Español", "English", T("common.back"));
+        if (choice == "Español") I18n.SetLanguage("es");
+        if (choice == "English") I18n.SetLanguage("en");
+    }
+
+    public static void ShowAbout()
+    {
+        AnsiConsole.Write(new Panel(new Markup(T("about.content", AppIdentity.Author, "franj05", "https://github.com/franj05")))
+            .Header(T("about.title")).Border(BoxBorder.Rounded).BorderColor(Color.Cyan1));
     }
 
     private static ApplicationOptions Configure(ApplicationOptions options)
@@ -59,17 +72,18 @@ public static class InteractiveMenu
         while (true)
         {
             AnsiConsole.Clear();
-            AnsiConsole.Write(new Rule("[cyan]AJUSTES DE LA SESIÓN[/]"));
-            var dns = $"Nombres de destinos (DNS): {(options.Dns ? "activados" : "desactivados")}";
-            var duration = $"Duración: {(options.Samples is { } sampleCount ? $"{sampleCount} {(sampleCount == 1 ? "muestra" : "muestras")}" : "hasta volver al menú")}";
-            var choice = Choose("[bold]Selecciona un ajuste[/]", dns, duration, "Volver al menú");
-            if (choice == "Volver al menú") return options;
+            AnsiConsole.Write(new Rule($"[cyan]{T("settings.title")}[/]"));
+            var dns = T("settings.dns", T(options.Dns ? "settings.on" : "settings.off"));
+            var duration = T("settings.duration", options.Samples is { } count ? count == 1 ? T("settings.countOne") : T("settings.count", count) : T("settings.continuous"));
+            var choice = Choose(T("settings.choose"), dns, duration, T("common.back"));
+            if (choice == T("common.back")) return options;
             if (choice == dns) options = options with { Dns = !options.Dns };
             else if (choice == duration)
             {
-                int count = AnsiConsole.Prompt(new TextPrompt<int>("Número de muestras [grey](0 = continuo, aproximadamente una por segundo)[/]:")
-                    .DefaultValue(options.Samples ?? 0).Validate(value => value >= 0 ? ValidationResult.Success() : ValidationResult.Error("Escribe cero o un número positivo.")));
-                options = options with { Samples = count == 0 ? null : count };
+                int countValue = AnsiConsole.Prompt(new TextPrompt<int>(T("settings.samples"))
+                    .DefaultValue(options.Samples ?? 0).ValidationErrorMessage(T("settings.invalidNumber"))
+                    .Validate(value => value >= 0 ? ValidationResult.Success() : ValidationResult.Error(T("settings.nonNegative"))));
+                options = options with { Samples = countValue == 0 ? null : countValue };
             }
         }
     }
@@ -82,62 +96,51 @@ public static class InteractiveMenu
             .Select(pid => (Pid: pid, Name: inspector.GetName(pid))).OrderBy(x => x.Name).ToArray();
         if (result.Warning is not null) AnsiConsole.Write(new Text(result.Warning, new Style(Color.Yellow)));
         var choices = processes.Select(x => $"{Markup.Escape(x.Name)} · PID {x.Pid}").ToArray();
-        var selected = AnsiConsole.Prompt(new SelectionPrompt<string>().Title("[bold]Elige un programa[/]")
-            .PageSize(12).MoreChoicesText("[grey]Usa las flechas para ver más programas[/]")
-            .AddChoices(choices.Concat(["Introducir PID manualmente", "Volver al menú"])));
-        if (selected == "Volver al menú") return null;
-        if (selected == "Introducir PID manualmente")
-            return AnsiConsole.Prompt(new TextPrompt<int>("PID del proceso:").Validate(value => value >= 0 ? ValidationResult.Success() : ValidationResult.Error("El PID debe ser cero o mayor.")));
+        var selected = AnsiConsole.Prompt(new SelectionPrompt<string>().Title(T("menu.chooseProgram"))
+            .PageSize(12).MoreChoicesText(T("menu.more"))
+            .AddChoices(choices.Concat([T("menu.pidManual"), T("common.back")])));
+        if (selected == T("common.back")) return null;
+        if (selected == T("menu.pidManual"))
+            return AnsiConsole.Prompt(new TextPrompt<int>(T("menu.pid")).ValidationErrorMessage(T("settings.invalidNumber"))
+                .Validate(value => value >= 0 ? ValidationResult.Success() : ValidationResult.Error(T("menu.pidError"))));
         return processes[Array.IndexOf(choices, selected)].Pid;
     }
 
     private static string Choose(string title, params string[] choices) => AnsiConsole.Prompt(new SelectionPrompt<string>()
-        .Title(title).PageSize(10).HighlightStyle(new Style(Color.Cyan1)).AddChoices(choices));
+        .Title(title).PageSize(10).MoreChoicesText(T("menu.more"))
+        .HighlightStyle(new Style(Color.Cyan1)).AddChoices(choices));
 
     private static void WaitForMenu()
     {
-        AnsiConsole.MarkupLine("\n[grey]Pulsa Enter para volver al menú.[/]");
+        AnsiConsole.MarkupLine(T("menu.enter"));
         Console.ReadLine();
     }
 
-    public static void ShowHelp()
-    {
-        AnsiConsole.Write(new Panel(new Markup("[bold cyan]Tu conexión, explicada[/]\n\n" +
-            "[bold]Bajada[/]: datos que recibe un programa. El listado se ordena primero por bajada y después por subida.\n" +
-            "[bold]Subida[/]: datos que envía. La barra representa su parte del tráfico observado, incluida la red local.\n" +
-            "[bold]Estadísticas al pie[/]: velocidad actual, bytes acumulados desde que entraste a la sesión, conexiones y procesos.\n" +
-            "[bold red]IP PELIGROSA[/]: destino incluido en FireHOL o IPsum, también dentro de sus rangos CIDR.\n" +
-            "No incluida en listas no garantiza seguridad. La consulta es local y no envía destinos a servicios web.\n" +
-            "Actualiza los archivos desde la opción de listas del menú; solo esa acción descarga las fuentes.\n\n" +
-            "[cyan]M / Q / Esc[/] vuelve al menú y termina la captura. [cyan]P[/] congela la pantalla: la captura y los totales siguen activos.\n" +
-            "[cyan]N / B[/] avanza o retrocede una página en la vista de todos los procesos o de sus conexiones.\n" +
-            "Los acumulados se reinician al comenzar otra sesión. La demostración tiene datos ficticios y no consulta internet.\n" +
-            "[grey]Para medir tráfico real abre RevisaNET.exe como Administrador. No necesitas escribir argumentos.[/]"))
-            .Header("Ayuda").Border(BoxBorder.Rounded).BorderColor(Color.Cyan1));
-    }
+    public static void ShowHelp() => AnsiConsole.Write(new Panel(new Markup(T("help.body")))
+        .Header(T("help.title")).Border(BoxBorder.Rounded).BorderColor(Color.Cyan1));
 
     private static async Task UpdateListsAsync()
     {
         AnsiConsole.Clear();
         var lists = new ThreatListService();
-        AnsiConsole.Write(new Rule("[cyan]LISTAS LOCALES DE IP PELIGROSAS[/]"));
-        AnsiConsole.WriteLine($"Carpeta: {lists.DirectoryPath}");
+        AnsiConsole.Write(new Rule($"[cyan]{T("lists.title")}[/]"));
+        AnsiConsole.WriteLine(T("lists.folder", lists.DirectoryPath));
         foreach (var item in lists.Status)
-            AnsiConsole.WriteLine($"{item.Name}: {(item.Error is null ? $"{item.Entries:N0} entradas · archivo {item.Updated:yyyy-MM-dd HH:mm} UTC" : item.Error)}");
-        AnsiConsole.MarkupLine("[grey]Se descargan las dos listas completas; tus IP destino no se envían.\nUna descarga inválida conserva el archivo anterior. Ctrl+C cancela.[/]");
-        if (Choose("¿Actualizar ahora?", "Descargar y actualizar", "Volver al menú") == "Volver al menú") return;
+            AnsiConsole.WriteLine($"{item.Name}: {(item.Error is null ? T("lists.status", item.Entries, item.Updated) : item.Error)}");
+        AnsiConsole.MarkupLine(T("lists.explanation"));
+        if (Choose(T("lists.ask"), T("lists.download"), T("common.back")) == T("common.back")) return;
         using var stop = new CancellationTokenSource();
         ConsoleCancelEventHandler cancel = (_, e) => { e.Cancel = true; stop.Cancel(); };
         Console.CancelKeyPress += cancel;
         try
         {
-            var updates = await AnsiConsole.Status().StartAsync("Descargando y validando listas…", _ => lists.UpdateAsync(stop.Token));
+            var updates = await AnsiConsole.Status().StartAsync(T("lists.downloading"), _ => lists.UpdateAsync(stop.Token));
             foreach (var result in updates)
                 AnsiConsole.Write(new Text($"{result.Name}: {result.Message}\n", new Style(result.Success ? Color.Green : Color.Red)));
         }
-        catch (OperationCanceledException) { AnsiConsole.WriteLine("Actualización cancelada. Se conservan los archivos ya guardados y las listas anteriores restantes."); }
+        catch (OperationCanceledException) { AnsiConsole.WriteLine(T("lists.cancelled")); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        { AnsiConsole.Write(new Text($"No se pudo actualizar: {ex.Message}\n", new Style(Color.Red))); }
+        { AnsiConsole.Write(new Text(T("lists.failed", ex.Message) + "\n", new Style(Color.Red))); }
         finally { Console.CancelKeyPress -= cancel; }
         WaitForMenu();
     }
