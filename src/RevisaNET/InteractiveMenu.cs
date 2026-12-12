@@ -8,7 +8,7 @@ namespace RevisaNET;
 
 public static class InteractiveMenu
 {
-    private static readonly string[] menuKeys = ["menu.monitor", "menu.demo", "menu.inventory", "menu.process", "menu.settings", "menu.lists", "menu.help", "menu.language", "menu.about", "menu.exit"];
+    private static readonly string[] menuKeys = ["menu.monitor", "menu.demo", "menu.inventory", "menu.process", "menu.settings", "menu.lists", "menu.help", "menu.language", "menu.about", "menu.export", "menu.exit"];
     public static async Task<int> RunAsync()
     {
         var options = new ApplicationOptions();
@@ -29,6 +29,7 @@ public static class InteractiveMenu
                 case "menu.help": ShowHelp(); WaitForMenu(); break;
                 case "menu.language": ChooseLanguage(); break;
                 case "menu.about": ShowAbout(); WaitForMenu(); break;
+                case "menu.export": await ExportLastAsync(); WaitForMenu(); break;
                 case "menu.process":
                     var pid = SelectProcess();
                     if (pid is not null)
@@ -70,6 +71,25 @@ public static class InteractiveMenu
     }
 
     private static string Link(string url) => $"[link={url}]{url}[/]";
+
+    private static async Task ExportLastAsync()
+    {
+        AnsiConsole.Clear();
+        if (MonitorApplication.LastReport is not { } report)
+        {
+            AnsiConsole.WriteLine(T("export.empty"));
+            return;
+        }
+        AnsiConsole.WriteLine(T("export.explanation"));
+        string path = AnsiConsole.Prompt(new TextPrompt<string>(T("export.path")).DefaultValue(TextReportExporter.DefaultPath()));
+        try
+        {
+            await TextReportExporter.ExportAsync(report, path);
+            AnsiConsole.Write(new Text(T("export.saved", Path.GetFullPath(path)), new Style(Color.Green)));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        { AnsiConsole.Write(new Text(T("export.failed", ex.Message), new Style(Color.Red))); }
+    }
 
     private static ApplicationOptions Configure(ApplicationOptions options)
     {

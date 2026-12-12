@@ -90,7 +90,8 @@ public sealed class LocalizationTests
     {
         I18n.SetLanguage("en");
         await using var checker = new SecurityCheckerService(resolveDns: false);
-        Assert.Contains("DANGEROUS IP", checker.Get(IPAddress.Parse("10.2.3.4")).Label);
+        Assert.Contains("Local network", checker.Get(IPAddress.Parse("10.2.3.4")).Label);
+        Assert.Contains("DANGEROUS IP", checker.Get(IPAddress.Parse("193.47.62.152")).Label);
         Assert.Contains("No remote", checker.Get(null).Label);
         Assert.Contains("greater than zero", Assert.Throws<ArgumentException>(() => ApplicationOptions.Parse(["--samples", "0"])).Message);
         Assert.Contains("Unknown option", Assert.Throws<ArgumentException>(() => ApplicationOptions.Parse(["--unknown"])).Message);

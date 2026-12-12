@@ -31,10 +31,11 @@ public sealed class ThreatListTests : IDisposable
         => Assert.Equal(source, new ThreatListService(directory).Match(IPAddress.Parse(ip)));
 
     [Fact]
-    public async Task LocalMembershipOverridesPrivateClassificationAndIsImmediate()
+    public async Task LocalClassificationOverridesListMembershipAndPublicMatchesStillWarn()
     {
         await using var checker = new SecurityCheckerService(new ThreatListService(directory), false);
-        var dangerous = checker.Get(IPAddress.Parse("10.2.3.4"));
+        Assert.Equal(SecurityStatus.Local, checker.Get(IPAddress.Parse("10.2.3.4")).Status);
+        var dangerous = checker.Get(IPAddress.Parse("203.0.113.128"));
         Assert.Equal(SecurityStatus.Suspicious, dangerous.Status);
         Assert.Contains("IP PELIGROSA", dangerous.Label);
         Assert.Contains("FireHOL", dangerous.Label);

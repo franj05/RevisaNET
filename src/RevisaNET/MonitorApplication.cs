@@ -12,6 +12,7 @@ public sealed record SessionResult(int ExitCode, bool ReturnedToMenu = false);
 
 public static class MonitorApplication
 {
+    public static ExportSnapshot? LastReport { get; private set; }
     public static bool IsAdministrator()
     {
         using var identity = WindowsIdentity.GetCurrent();
@@ -81,6 +82,7 @@ public static class MonitorApplication
                         snapshot = snapshot with { Warning = string.Join(" · ", new[] { snapshot.Warning, listWarning }.OfType<string>()) };
                     latest = snapshot;
                     statistics.Add(snapshot);
+                    LastReport = new(snapshot, statistics, options.Demo, false, options.ProcessId);
                     tick++;
                     if (paused && frozen is not null) continue;
                     frozen = snapshot;
@@ -107,6 +109,8 @@ public static class MonitorApplication
         var result = new ConnectionTableReader().Read();
         var connections = result.Connections.Where(x => options.ProcessId is null || x.Key.ProcessId == options.ProcessId)
             .OrderBy(x => x.Key.ProcessId).ThenBy(x => x.Key.LocalPort).ToArray();
+        LastReport = new(NetworkSnapshot.Create([], connections, TimeSpan.FromSeconds(1), inspector.GetName, warning: result.Warning),
+            new SessionStatistics(), false, true, options.ProcessId);
         AnsiConsole.Write(new Rule($"[cyan]{T("inventory.title")}[/]"));
         await using var security = new SecurityCheckerService(resolveDns: false);
         var table = new Table().Border(TableBorder.Rounded).Expand().BorderColor(Color.Grey)

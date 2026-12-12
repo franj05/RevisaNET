@@ -35,6 +35,9 @@ public sealed class NetworkMonitorService : IDisposable
         session = new TraceEventSession($"RevisaNET-{Environment.ProcessId}-{Guid.NewGuid():N}") { StopOnDispose = true };
         try
         {
+            // Source starts a normal session if accessed too early. The kernel provider must be
+            // enabled first and exactly once, before opening the source or attaching its parsers.
+            session.EnableKernelProvider(KernelTraceEventParser.Keywords.NetworkTCPIP | KernelTraceEventParser.Keywords.Process);
             var kernel = session.Source.Kernel;
             kernel.TcpIpSend += e => Record(e.ProcessID, "TCP", e.size, false, e.saddr, e.sport, e.daddr, e.dport);
             kernel.TcpIpRecv += e => Record(e.ProcessID, "TCP", e.size, true, e.saddr, e.sport, e.daddr, e.dport);
@@ -44,7 +47,7 @@ public sealed class NetworkMonitorService : IDisposable
             kernel.UdpIpRecv += e => Record(e.ProcessID, "UDP", e.size, true, e.saddr, e.sport, e.daddr, e.dport);
             kernel.UdpIpSendIPV6 += e => Record(e.ProcessID, "UDP", e.size, false, e.saddr, e.sport, e.daddr, e.dport);
             kernel.UdpIpRecvIPV6 += e => Record(e.ProcessID, "UDP", e.size, true, e.saddr, e.sport, e.daddr, e.dport);
-            session.EnableKernelProvider(KernelTraceEventParser.Keywords.NetworkTCPIP | KernelTraceEventParser.Keywords.Process);
+            clock.Restart(); // Exclude initialization time from the first transfer-rate interval.
             capture = Task.Factory.StartNew(() =>
             {
                 try
