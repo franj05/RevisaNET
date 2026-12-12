@@ -33,10 +33,14 @@ public sealed class LocalizationTests
         Assert.Contains("About", I18n.T("menu.about"));
         Assert.Contains("Settings", I18n.T("menu.settings"));
         Assert.Contains("Idioma / Language", I18n.T("menu.language"));
-        var about = I18n.T("about.content", AppIdentity.Author, "franj05", "https://github.com/franj05");
+        var about = I18n.T("about.content", AppIdentity.Author, AppIdentity.GitHubUser, AppIdentity.GitHubProfile,
+            AppIdentity.Version, AppIdentity.RepositoryUrl, AppIdentity.LicenseName, AppIdentity.LicenseUrl);
         Assert.Contains("Francisco Reyes (franj05)", about);
         Assert.Contains("https://github.com/franj05", about);
         Assert.Contains("Author and maintainer", about);
+        Assert.Contains(AppIdentity.Version, about);
+        Assert.Contains(AppIdentity.RepositoryUrl, about);
+        Assert.Contains(AppIdentity.LicenseUrl, about);
         I18n.SetLanguage("es");
         Assert.Contains("Acerca de", I18n.T("menu.about"));
         Assert.Contains("Ajustes", I18n.T("menu.settings"));

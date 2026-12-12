@@ -63,9 +63,13 @@ public static class InteractiveMenu
 
     public static void ShowAbout()
     {
-        AnsiConsole.Write(new Panel(new Markup(T("about.content", AppIdentity.Author, "franj05", "https://github.com/franj05")))
+        AnsiConsole.Write(new Panel(new Markup(T("about.content", Markup.Escape(AppIdentity.Author), AppIdentity.GitHubUser,
+                Link(AppIdentity.GitHubProfile), Markup.Escape(AppIdentity.Version), Link(AppIdentity.RepositoryUrl),
+                AppIdentity.LicenseName, Link(AppIdentity.LicenseUrl))))
             .Header(T("about.title")).Border(BoxBorder.Rounded).BorderColor(Color.Cyan1));
     }
+
+    private static string Link(string url) => $"[link={url}]{url}[/]";
 
     private static ApplicationOptions Configure(ApplicationOptions options)
     {

@@ -37,7 +37,7 @@ El menú requiere terminal interactiva. Con entrada o salida redirigida, la app 
 - **Actualizar listas de IP peligrosas:** muestra carpeta, entradas y fecha de cada archivo y permite descargar las dos fuentes.
 - **Ayuda:** interpretación de datos y controles.
 - **Idioma / Language:** permite elegir Español o English para toda la interfaz.
-- **Acerca de / About:** información del autor, Francisco Reyes (franj05), usuario de GitHub `franj05` y enlace a su perfil.
+- **Acerca de / About:** versión de la aplicación, información del autor Francisco Reyes (franj05), usuario de GitHub `franj05`, enlaces al perfil y repositorio y licencia MIT con enlace al texto completo. Los vínculos se pueden abrir en terminales que admitan hipervínculos; las URL también se muestran completas.
 - **Salir:** cierra la aplicación.
 
 La autoría aparece dentro de **Acerca de**, sin ocupar los encabezados de monitoreo, inventario o ajustes. Los avisos de autoría del código, la licencia y los metadatos se conservan.
@@ -128,3 +128,136 @@ ETW proporciona bytes y PID, sin guardar PCAP ni inspeccionar contenido. HTTP/HT
 Los totales incluyen red local y bucle local y no equivalen necesariamente al tráfico facturado o a los contadores físicos. VPN, proxies, retransmisiones y offloading pueden cambiar la atribución. El inventario puede ir por detrás de conexiones breves. Las pérdidas ETW generan advertencias. La captura real requiere validación elevada; el entorno usado para las pruebas no dispone de esa elevación.
 
 Referencias: [TraceEvent](https://github.com/microsoft/perfview/blob/main/documentation/TraceEvent/TraceEventProgrammersGuide.md), [tablas TCP](https://learn.microsoft.com/en-us/windows/win32/api/iphlpapi/nf-iphlpapi-getextendedtcptable) y [tablas UDP](https://learn.microsoft.com/en-us/windows/win32/api/iphlpapi/nf-iphlpapi-getextendedudptable).
+
+---
+
+# RevisaNET — English
+
+**Author and maintainer: Francisco Reyes (franj05)**
+
+Copyright (c) 2026 Francisco Reyes (franj05) · [MIT License](LICENSE)
+
+A Windows console application that shows which programs download and upload the most data, with updates every second, an internal menu, and session statistics.
+
+## Opening the application
+
+You need Windows 10/11 and the .NET 8 SDK or later to build the application. The standard published version requires the .NET 8 runtime. No additional drivers are installed.
+
+```powershell
+.\scripts\Compilar.ps1
+.\scripts\Iniciar.ps1
+```
+
+You can also open `artifacts\win-x64\RevisaNET.exe` directly. **No command-line arguments are required: choose the functions from the menu.** The executable requests Administrator privileges for ETW capture.
+
+To include the runtime, build with `.\scripts\Compilar.ps1 -Autocontenido`.
+
+To use the menu without elevation for demonstration mode and the inventory of accessible processes, run this command in a terminal:
+
+```powershell
+dotnet .\artifacts\win-x64\RevisaNET.dll
+```
+
+The menu requires an interactive terminal. When input or output is redirected, the application displays instructions and exits without waiting for a response.
+
+## Menu and controls
+
+- **Monitor real-time usage:** captures TCP/UDP traffic per process; if permissions are missing, you can return to the menu.
+- **Try demonstration data:** uses fictional processes, destinations, and alerts without accessing the internet.
+- **View connections and ports:** lists TCP/UDP IPv4/IPv6 sockets, including open ports and connection states.
+- **Explore a process:** shows connections for a PID, accessible modules, and hosted services.
+- **Settings:** controls DNS and monitoring duration. All processes are accessible through pagination.
+- **Update dangerous IP lists:** displays each file's directory, entry count, and date, and lets you download both sources.
+- **Help:** explains the displayed information and controls.
+- **Idioma / Language:** lets you choose Español or English for the entire interface.
+- **About:** displays the application version, author Francisco Reyes (franj05), GitHub username `franj05`, profile and repository links, and the MIT license with a link to its full text. Links can be opened in terminals that support hyperlinks; the full URLs are also displayed.
+- **Exit:** closes the application.
+
+Author information appears in **About**, keeping monitoring, inventory, and settings headers focused on their functions. Attribution notices in source code, the license, and metadata are retained.
+
+## Spanish and English
+
+The application starts in Spanish. Under **Idioma / Language**, choose **Español** or **English**: menus and subsequent screens switch immediately without restarting. The selection lasts until the application closes; the next launch starts in Spanish again.
+
+Translation files are located at:
+
+- `src/RevisaNET/locales/es.json`: Spanish interface.
+- `src/RevisaNET/locales/en.json`: English interface.
+
+They are copied to the `locales` directory next to the executable when building and publishing. To adjust a translation, preserve the keys and parameters such as `{0}` and `{1}` in both files. Spanish is used as a fallback when an English translation is missing. Spectre tags such as `[bold]` and `[/]` control formatting and must remain balanced.
+
+Actual process names, IP addresses, ports, paths, protocols, and original system messages retain their values; RevisaNET's own interface text is translated. Demonstration names and alerts are also available in both languages.
+
+During monitoring, **M** or **Q** returns to the menu and stops the session; **P** freezes or resumes the display. Capture and accumulated totals continue while the display is frozen. A new session resets the totals. **Ctrl+C** cancels the operation and releases its ETW session.
+
+The layout adapts to the terminal's width and height; narrow windows use a compact layout. Browse long lists with **N** for the next page and **B** for the previous page, while keeping statistics at the bottom.
+
+## Process list and statistics
+
+Processes are sorted first by **Download**, then by **Upload**, and finally by PID. The usage bar represents the process's share of all observed computer traffic during the sample, including local network traffic: `(process download + process upload) / (total download + total upload)`. It does not represent a percentage of your internet plan's capacity.
+
+Below the list, the application shows current total transfer rates, accumulated downloaded and uploaded data, observed duration, processes, and connections, with TCP/UDP and connection-state breakdowns. Totals use the actual duration of each sample. Statistics cover the entire observed computer, even when the list shows only some processes or a single PID.
+
+Connections include inventory sockets and observed flows: not all are established connections. UDP does not have an ESTABLISHED state; its destination becomes known when a datagram is observed. A connection that closes between samples may appear as observed traffic.
+
+Suspicious IPs are highlighted in red. When a process has multiple connections, a suspicious connection takes priority so its alert remains visible. Use the process explorer to inspect its other connections.
+
+## Local lists and updates
+
+Destination assessment is entirely local: no keys or reputation API requests are required. The application loads `list/firehol.txt` and `list/stamparm.txt` when a session starts. Files from `src/RevisaNET/list` are copied when building and publishing; the application uses the `list` directory next to its executable, whose path is shown in the menu.
+
+- **DANGEROUS IP** in red: an exact match or an address within a CIDR range in either file. The detailed view identifies the source. This rule also applies to private or reserved addresses included in the lists.
+- **Not included in lists / Not listed:** no match was found; this does not guarantee safety.
+- **Incomplete lists: unverified:** a file is missing or invalid. Matches from the other list are still flagged, and a warning is displayed.
+
+From the menu, choose **Update dangerous IP lists → Download and update**. Only these complete sources are downloaded:
+
+- [FireHOL level 1](https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/firehol_level1.netset).
+- [IPsum level 3, stamparm](https://raw.githubusercontent.com/stamparm/ipsum/master/levels/3.txt).
+
+Each download is limited to 10 MB with a 30-second timeout. IPs and prefixes are validated, ignoring comments and blank lines; empty downloads or those containing invalid entries are rejected. The previous file is replaced only after the new one has been validated and saved to a temporary file. If one source fails, its previous file is retained; the other source may still be updated. Ctrl+C cancels the operation. Updated data is used by the next monitoring or inventory session without rebuilding. No automatic downloads occur when opening the application or checking destinations.
+
+Lists can be edited manually: one IP address or IPv4/IPv6 CIDR network per line. Lookups use an in-memory index rather than scanning the files on every refresh. FireHOL includes private and reserved ranges; under the requested membership rule, matches within those ranges are also flagged as dangerous.
+
+Reverse DNS remains optional and asynchronous and is used only to display names; it does not determine whether an IP is dangerous. It can be disabled in Settings. No destination IPs are sent to reputation services. Demonstration mode retains fictional alerts clearly labeled as simulated.
+
+## Development and project structure
+
+See [CONTRIBUTING.MD](CONTRIBUTING.MD) to prepare and submit improvements through a pull request. Contributions are incorporated under the project's MIT license.
+
+Preserve attribution to **Francisco Reyes (franj05)** and license notices when redistributing the code. Contributors may add their own credit without removing the original attribution.
+
+RevisaNET's original code is distributed under the [MIT license](LICENSE). Dependencies and external lists retain their own authors and terms; see [THIRD_PARTY_NOTICES.MD](THIRD_PARTY_NOTICES.MD).
+
+`src/RevisaNET/` contains the menu, rendering, models, and services. `tests/RevisaNET.Tests/` contains tests, `scripts/` handles publishing and launching, and `docs/` contains architecture decisions. `QA.md` documents the original independent review.
+
+Project creation commands and packages with pinned versions:
+
+```powershell
+dotnet new sln -n RevisaNET --format sln
+dotnet new console -n RevisaNET -o src/RevisaNET --framework net8.0
+dotnet sln RevisaNET.sln add src/RevisaNET/RevisaNET.csproj
+dotnet add src/RevisaNET/RevisaNET.csproj package Spectre.Console --version 0.57.2
+dotnet add src/RevisaNET/RevisaNET.csproj package Microsoft.Diagnostics.Tracing.TraceEvent --version 4.0.2
+```
+
+With SDK 8, omit `--format sln`. The final project uses `net8.0-windows` and `ApplicationManifest`.
+
+```powershell
+dotnet build -c Release
+dotnet test -c Release
+```
+
+The previous command-line arguments remain available for automation and testing (`--help`); normal operation uses the menu. To test without interaction or elevation:
+
+```powershell
+dotnet .\artifacts\win-x64\RevisaNET.dll --demo --once
+```
+
+## Measurement scope
+
+ETW provides byte counts and PIDs without storing PCAP files or inspecting content. HTTP/HTTPS/QUIC are inferred from ports. DLLs are listed as context without attributing individual byte counts to them. Each PID is shown separately, including child processes and svchost instances.
+
+Totals include local network and loopback traffic and do not necessarily match billed traffic or physical interface counters. VPNs, proxies, retransmissions, and offloading can affect attribution. The inventory may lag behind short-lived connections. Lost ETW events generate warnings. Actual capture requires validation with elevated privileges; the environment used for testing did not have that elevation.
+
+References: [TraceEvent](https://github.com/microsoft/perfview/blob/main/documentation/TraceEvent/TraceEventProgrammersGuide.md), [TCP tables](https://learn.microsoft.com/en-us/windows/win32/api/iphlpapi/nf-iphlpapi-getextendedtcptable), and [UDP tables](https://learn.microsoft.com/en-us/windows/win32/api/iphlpapi/nf-iphlpapi-getextendedudptable).
