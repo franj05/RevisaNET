@@ -1,0 +1,138 @@
+using System.Net;
+using RevisaNET.Services;
+
+namespace RevisaNET.Tests;
+
+public sealed class ThreatListTests : IDisposable
+{
+    private readonly string directory = Path.Combine(Path.GetTempPath(), "RevisaNET-tests-" + Guid.NewGuid().ToString("N"));
+    public ThreatListTests()
+    {
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(Path.Combine(directory, "firehol.txt"), "# comentario\n10.0.0.0/8\n203.0.113.128/25\n2001:db8:abcd::/48\n");
+        File.WriteAllText(Path.Combine(directory, "stamparm.txt"), "193.47.62.152\n1.1.1.1/32 # inline\n2001:db8::1/128\n");
+    }
+
+    [Theory]
+    [InlineData("10.2.3.4", "FireHOL")]
+    [InlineData("203.0.113.128", "FireHOL")]
+    [InlineData("203.0.113.255", "FireHOL")]
+    [InlineData("203.0.113.127", null)]
+    [InlineData("193.47.62.152", "IPsum / stamparm")]
+    [InlineData("193.47.62.153", null)]
+    [InlineData("::ffff:193.47.62.152", "IPsum / stamparm")]
+    [InlineData("2001:db8:abcd:ffff::1", "FireHOL")]
+    [InlineData("2001:db8:abce::1", null)]
+    [InlineData("2001:db8::1", "IPsum / stamparm")]
+    [InlineData("2001:db8::2", null)]
+    public void MatchesAddressesAndCidrBoundaries(string ip, string? source)
+        => Assert.Equal(source, new ThreatListService(directory).Match(IPAddress.Parse(ip)));
+
+    [Fact]
+    public async Task LocalMembershipOverridesPrivateClassificationAndIsImmediate()
+    {
+        await using var checker = new SecurityCheckerService(new ThreatListService(directory), false);
+        var dangerous = checker.Get(IPAddress.Parse("10.2.3.4"));
+        Assert.Equal(SecurityStatus.Suspicious, dangerous.Status);
+        Assert.Contains("IP PELIGROSA", dangerous.Label);
+        Assert.Contains("FireHOL", dangerous.Label);
+        Assert.Equal(SecurityStatus.NotListed, checker.Get(IPAddress.Parse("8.8.8.8")).Status);
+        Assert.Null(dangerous.Domain);
+    }
+
+    [Fact]
+    public async Task MissingOrInvalidFilesNeverClaimCompleteCoverageButOtherListStillMatches()
+    {
+        File.WriteAllText(Path.Combine(directory, "firehol.txt"), "<html>invalid</html>");
+        var lists = new ThreatListService(directory);
+        await using var checker = new SecurityCheckerService(lists, false);
+        Assert.False(lists.Complete);
+        Assert.NotNull(checker.Warning);
+        Assert.Equal(SecurityStatus.Unavailable, checker.Get(IPAddress.Parse("8.8.8.8")).Status);
+        Assert.Equal(SecurityStatus.Suspicious, checker.Get(IPAddress.Parse("193.47.62.152")).Status);
+    }
+
+    [Fact]
+    public async Task UpdatesValidateBeforeReplacingAndKeepFailedSource()
+    {
+        var lists = new ThreatListService(directory);
+        using var client = new HttpClient(new Handler(request => request.RequestUri!.AbsolutePath.Contains("firehol")
+            ? new(HttpStatusCode.OK) { Content = new StringContent("9.9.9.0/24\n") }
+            : new(HttpStatusCode.OK) { Content = new StringContent("<html>error</html>") }));
+        var result = await lists.UpdateAsync(httpClient: client);
+        Assert.True(result[0].Success);
+        Assert.False(result[1].Success);
+        Assert.Equal("FireHOL", lists.Match(IPAddress.Parse("9.9.9.5")));
+        Assert.Equal("IPsum / stamparm", lists.Match(IPAddress.Parse("193.47.62.152")));
+        Assert.Null(lists.Match(IPAddress.Parse("10.2.3.4")));
+        Assert.True(lists.Complete);
+        Assert.Empty(Directory.GetFiles(directory, "*.tmp"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("# only comments")]
+    [InlineData("1.2.3.4/33")]
+    [InlineData("2001:db8::/129")]
+    [InlineData("<html>proxy error</html>")]
+    public async Task InvalidDownloadsDoNotOverwriteEitherFile(string body)
+    {
+        var before = File.ReadAllText(Path.Combine(directory, "firehol.txt"));
+        using var client = new HttpClient(new Handler(_ => new(HttpStatusCode.OK) { Content = new StringContent(body) }));
+        var results = await new ThreatListService(directory).UpdateAsync(httpClient: client);
+        Assert.All(results, result => Assert.False(result.Success));
+        Assert.Equal(before, File.ReadAllText(Path.Combine(directory, "firehol.txt")));
+    }
+
+    [Fact]
+    public async Task NetworkFailurePreservesAllFiles()
+    {
+        using var client = new HttpClient(new Handler(_ => new(HttpStatusCode.ServiceUnavailable)));
+        var lists = new ThreatListService(directory);
+        Assert.All(await lists.UpdateAsync(httpClient: client), result => Assert.False(result.Success));
+        Assert.True(lists.Complete);
+    }
+
+    [Fact]
+    public void ShippedFilesAreCopiedAndLoadedWithKnownEntryAndRange()
+    {
+        var lists = new ThreatListService();
+        Assert.True(lists.Complete, string.Join(";", lists.Status.Select(x => x.Error)));
+        Assert.All(lists.Status, x => Assert.True(x.Entries > 1000));
+        Assert.NotNull(lists.Match(IPAddress.Parse("193.47.62.152")));
+        Assert.Equal("FireHOL", lists.Match(IPAddress.Parse("10.3.4.5")));
+    }
+
+    [Fact]
+    public void ZeroLengthPrefixesMatchOnlyTheirAddressFamily()
+    {
+        File.WriteAllText(Path.Combine(directory, "firehol.txt"), "0.0.0.0/0\n");
+        var lists = new ThreatListService(directory);
+        Assert.Equal("FireHOL", lists.Match(IPAddress.Parse("255.255.255.255")));
+        Assert.Null(lists.Match(IPAddress.Parse("2606:4700::1111")));
+        File.WriteAllText(Path.Combine(directory, "firehol.txt"), "::/0\n");
+        lists.Reload();
+        Assert.Equal("FireHOL", lists.Match(IPAddress.Parse("2606:4700::1111")));
+        Assert.Null(lists.Match(IPAddress.Parse("8.8.8.8")));
+    }
+
+    [Fact]
+    public async Task CancellationPreservesFilesAndAllowsFollowingUpdate()
+    {
+        var lists = new ThreatListService(directory);
+        using var cancel = new CancellationTokenSource();
+        cancel.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => lists.UpdateAsync(cancel.Token));
+        using var client = new HttpClient(new Handler(_ => new(HttpStatusCode.OK) { Content = new StringContent("8.8.4.4\n") }));
+        Assert.All(await lists.UpdateAsync(httpClient: client), result => Assert.True(result.Success));
+        Assert.NotNull(lists.Match(IPAddress.Parse("8.8.4.4")));
+    }
+
+    private sealed class Handler(Func<HttpRequestMessage, HttpResponseMessage> response) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Task.FromResult(response(request));
+    }
+
+    public void Dispose() => Directory.Delete(directory, true);
+}

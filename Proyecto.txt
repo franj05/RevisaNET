@@ -1,0 +1,16 @@
+Proyecto de lectura de consumo de red en sistema operativo Windows
+
+Quiero una app realizada en C# (Debe ser aplicacion de consola, si es posible por su rapidez y sencilles)
+Que use librerias NUGET si es necesario
+Es una aplicacion simple y minimalista
+Que me permita ver los procesos que consumen el internet del equipo
+Debe mostrar una barra de % de consumo en base al 100%
+Debe mostrarse de mayor consumo a menor consumo
+Muestra el proceso, conjunto de procesos, librerias y todo lo que consuma internet
+Debe mostrar todo que tenga puerto abierto, en espera de conexion, que reciba o envie paquetes
+Debe incluir conexiones de todo tipo HTTP,TCP,UDP
+Informaciones como IP DESTINO, PUERTO, TIPO DE CONEXION,CONSUMO DE INTERNET
+DEBE SER FACIL DE ENTENDER, hasta para un inexperto.
+USAR si es posible API de servicios de ciberseguridad para identificar que ip pueden ser peligrosas
+LA PRIORIDAD ES VER QUE PROCESOS CONSUMEN MAS INTERNET, QUIENES BAJAN o SUBEN MAS DATOS. LA BAJADA ES LA PRIORIDAD
+
