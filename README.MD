@@ -15,14 +15,14 @@ Necesitas Windows 10/11 y el SDK de .NET 8 o posterior para compilar. La publica
 .\scripts\Iniciar.ps1
 ```
 
-También puedes abrir `artifacts\win-x64-v1.1.0\RevisaNET.exe` directamente. **No necesitas argumentos: las funciones se eligen en el menú.** El ejecutable solicita permisos de Administrador para la captura ETW.
+También puedes abrir `artifacts\win-x64-v1.1.1\RevisaNET.exe` directamente. **No necesitas argumentos: las funciones se eligen en el menú.** El ejecutable solicita permisos de Administrador para la captura ETW.
 
 Para incluir el runtime, compila con `.\scripts\Compilar.ps1 -Autocontenido`.
 
 Para usar el menú sin elevación (demostración e inventario de procesos accesibles), desde una terminal:
 
 ```powershell
-dotnet .\artifacts\win-x64-v1.1.0\RevisaNET.dll
+dotnet .\artifacts\win-x64-v1.1.1\RevisaNET.dll
 ```
 
 El menú requiere terminal interactiva. Con entrada o salida redirigida, la app muestra instrucciones y termina sin esperar respuestas.
@@ -120,22 +120,24 @@ dotnet test -c Release
 Los argumentos anteriores se conservan para automatización y pruebas (`--help`); la experiencia habitual usa el menú. Prueba sin interacción ni elevación:
 
 ```powershell
-dotnet .\artifacts\win-x64-v1.1.0\RevisaNET.dll --demo --once
+dotnet .\artifacts\win-x64-v1.1.1\RevisaNET.dll --demo --once
 ```
 
-## Acumulación por aplicación y TOP 10
+## Acumulación por aplicación y TOP 30
 
 Dentro de **Monitorear consumo** pulsa **A** para iniciar una acumulación nueva. **V** alterna entre la lista instantánea y el acumulado. Todos los procesos con la misma ruta de ejecutable se suman; aplicaciones de rutas diferentes se mantienen separadas. Si no puede identificarse el ejecutable, el proceso se conserva por separado. Las aplicaciones cerradas siguen figurando con los bytes que consumieron.
 
-El TOP 10 se ordena por **bajada acumulada**, después por **subida**. Muestra descargado, subido, total, porcentaje de todos los bytes observados y cantidad de instancias de proceso vistas. Se conservan todas las aplicaciones aunque solo se presenten las diez primeras. El conteo usa bytes exactos por intervalo, sin redondear velocidades.
+El TOP 30 se ordena por **bajada acumulada**, después por **subida**. Muestra descargado, subido, total, porcentaje de todos los bytes observados y cantidad de instancias de proceso vistas. Se conservan todas las aplicaciones aunque solo se presenten las treinta primeras. El conteo usa bytes exactos por intervalo, sin redondear velocidades.
 
-**S (STOP)** congela el informe y ofrece exportarlo a TXT; el muestreo en segundo plano continúa. Después se vuelve a la vista instantánea. El archivo contiene el TOP 10 y la lista completa, bytes exactos, período y advertencias, sin abreviaciones ni sobrescritura. También está disponible desde **Exportar listado a texto**. Los archivos se proponen en `Documentos/RevisaNET/exports` y puedes cambiar la ruta.
+La columna de consumo combina una barra visual y su porcentaje numérico tanto en monitoreo instantáneo como acumulado. Si el TOP 30 no cabe en la ventana, usa **N/B** para recorrer sus páginas sin perder los totales al pie; la posición del ranking continúa entre páginas.
+
+**S (STOP)** congela el informe y ofrece exportarlo a TXT; el muestreo en segundo plano continúa. Después se vuelve a la vista instantánea. El archivo contiene el TOP 30 y la lista completa, bytes exactos, período y advertencias, sin abreviaciones ni sobrescritura. También está disponible desde **Exportar listado a texto**. Los archivos se proponen en `Documentos/RevisaNET/exports` y puedes cambiar la ruta.
 
 **P** congela solo la pantalla; la acumulación activa sigue contando. Volver al menú o terminar el monitoreo detiene la acumulación y conserva el último informe durante esa ejecución. Una nueva acumulación empieza en cero; no hay historial automático entre arranques. La demostración permite probar los controles y etiqueta sus datos como ficticios.
 
 ## Pantallas 1080p/1440p y perfiles visuales
 
-El perfil predeterminado **Denso** utiliza las filas y columnas reales de la ventana: ya no limita el listado instantáneo a seis o diez procesos. Maximiza la consola para mostrar más información. El TOP 10 acumulado conserva su límite propio de diez aplicaciones. Si faltan filas en otras vistas se utiliza paginación.
+El perfil predeterminado **Denso** utiliza las filas y columnas reales de la ventana: ya no limita el listado instantáneo a seis o diez procesos. Maximiza la consola para mostrar más información. El TOP 30 acumulado conserva su límite propio de treinta aplicaciones. Si faltan filas en otras vistas se utiliza paginación.
 
 En **Ajustes** puedes elegir **Legible** o ajustar la fuente clásica a 16, 20 o 24. Legible intenta aplicar tamaño 20 en la consola clásica; Denso conserva/restaura la fuente original. Los cambios de fuente se restauran al salir normalmente. Windows Terminal controla su propia fuente: usa Ctrl+rueda del ratón o Ajustes → Perfil → Apariencia → Tamaño de fuente. La aplicación no modifica configuraciones globales de Terminal.
 
@@ -166,14 +168,14 @@ You need Windows 10/11 and the .NET 8 SDK or later to build the application. The
 .\scripts\Iniciar.ps1
 ```
 
-You can also open `artifacts\win-x64-v1.1.0\RevisaNET.exe` directly. **No command-line arguments are required: choose the functions from the menu.** The executable requests Administrator privileges for ETW capture.
+You can also open `artifacts\win-x64-v1.1.1\RevisaNET.exe` directly. **No command-line arguments are required: choose the functions from the menu.** The executable requests Administrator privileges for ETW capture.
 
 To include the runtime, build with `.\scripts\Compilar.ps1 -Autocontenido`.
 
 To use the menu without elevation for demonstration mode and the inventory of accessible processes, run this command in a terminal:
 
 ```powershell
-dotnet .\artifacts\win-x64-v1.1.0\RevisaNET.dll
+dotnet .\artifacts\win-x64-v1.1.1\RevisaNET.dll
 ```
 
 The menu requires an interactive terminal. When input or output is redirected, the application displays instructions and exits without waiting for a response.
@@ -271,22 +273,24 @@ dotnet test -c Release
 The previous command-line arguments remain available for automation and testing (`--help`); normal operation uses the menu. To test without interaction or elevation:
 
 ```powershell
-dotnet .\artifacts\win-x64-v1.1.0\RevisaNET.dll --demo --once
+dotnet .\artifacts\win-x64-v1.1.1\RevisaNET.dll --demo --once
 ```
 
-## Application accumulation and TOP 10
+## Application accumulation and TOP 30
 
 Inside **Monitor real-time usage**, press **A** to start a new accumulation. **V** switches between current traffic and accumulated totals. Processes sharing the same executable path are grouped together; different paths remain separate. Processes whose executable cannot be identified remain separate. Applications that exit retain their observed byte totals.
 
-The TOP 10 is sorted by **accumulated download**, then **upload**. It shows downloaded, uploaded and total data, the share of all observed bytes, and the number of process instances observed. All applications are retained even though only ten are displayed. Counting uses exact interval bytes, not rounded transfer rates.
+The TOP 30 is sorted by **accumulated download**, then **upload**. It shows downloaded, uploaded and total data, the share of all observed bytes, and the number of process instances observed. All applications are retained even though only thirty are displayed. Counting uses exact interval bytes, not rounded transfer rates.
 
-**S (STOP)** freezes the report and offers TXT export while background sampling continues. The interface then returns to current traffic. The file contains the TOP 10 and the complete application list, exact bytes, period and warnings without truncation or overwriting existing files. It is also available from **Export process list to text**. The suggested directory is `Documents/RevisaNET/exports`; you may choose another path.
+The usage column combines a visual bar and its numeric percentage in both current and accumulated monitoring. If the TOP 30 does not fit in the window, use **N/B** to browse its pages while keeping totals at the bottom; ranking positions continue across pages.
+
+**S (STOP)** freezes the report and offers TXT export while background sampling continues. The interface then returns to current traffic. The file contains the TOP 30 and the complete application list, exact bytes, period and warnings without truncation or overwriting existing files. It is also available from **Export process list to text**. The suggested directory is `Documents/RevisaNET/exports`; you may choose another path.
 
 **P** freezes only the display; active accumulation continues. Returning to the menu or ending monitoring stops accumulation and keeps the latest report for the current run. Each new accumulation starts from zero; no history is automatically persisted between launches. Demonstration mode supports these controls and clearly marks its data as fictional.
 
 ## 1080p/1440p displays and layout profiles
 
-The default **Dense** profile uses the window's actual rows and columns instead of limiting the current process list to six or ten entries. Maximize the console to show more information. The accumulated TOP 10 retains its separate ten-application limit. Other views use pagination when needed.
+The default **Dense** profile uses the window's actual rows and columns instead of limiting the current process list to six or ten entries. Maximize the console to show more information. The accumulated TOP 30 retains its separate thirty-application limit. Other views use pagination when needed.
 
 In **Settings**, select **Readable** or adjust the classic-console font to 16, 20 or 24. Readable attempts size 20 in the classic console; Dense retains/restores the original font. Font changes are restored on normal exit. Windows Terminal controls its own font: use Ctrl+mouse wheel or Settings → Profile → Appearance → Font size. The application does not change global Terminal settings.
 

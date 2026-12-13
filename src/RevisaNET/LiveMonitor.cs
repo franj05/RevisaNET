@@ -52,13 +52,17 @@ public static class LiveMonitor
             }
             var sampling = new MonitoringSession(Sample, accumulation, options.Samples);
             bool leave = false, paused = false, accumulatedView = false;
+            int accumulatedPage = 0;
             bool keyboard = !Console.IsInputRedirected && !Console.IsOutputRedirected;
             MonitoringFrame? frozen = null;
             AccumulationReport? exportPending = null;
             IRenderable View(MonitoringFrame frame)
             {
+                if (accumulatedView && keyboard)
+                    accumulatedPage = Math.Clamp(accumulatedPage, 0,
+                        AccumulationRenderer.GetPageCount(frame.Accumulation, AnsiConsole.Profile.Width, Console.WindowHeight) - 1);
                 var main = accumulatedView && frame.Accumulation.StartedAt is not null
-                    ? AccumulationRenderer.Render(frame.Accumulation, paused)
+                    ? AccumulationRenderer.Render(frame.Accumulation, paused, accumulatedPage, keyboard ? Console.WindowHeight : null)
                     : renderer.Render(frame.Snapshot, frame.Statistics, paused,
                         keyboard ? Math.Max(12, Console.WindowHeight - (options.ProcessId is null ? 1 : 0)) : null);
                 return options.ProcessId is null && !accumulatedView
@@ -93,13 +97,21 @@ public static class LiveMonitor
                                 var key = Console.ReadKey(true).Key;
                                 if (key is ConsoleKey.M or ConsoleKey.Q or ConsoleKey.Escape) { leave = true; return; }
                                 if (key == ConsoleKey.P) { paused = !paused; redraw = true; }
-                                if (key is ConsoleKey.N or ConsoleKey.B) { renderer.ChangePage(key == ConsoleKey.N ? 1 : -1); redraw = true; }
+                                if (key is ConsoleKey.N or ConsoleKey.B)
+                                {
+                                    int delta = key == ConsoleKey.N ? 1 : -1;
+                                    if (accumulatedView && frozen is not null)
+                                        accumulatedPage = Math.Clamp(accumulatedPage + delta, 0,
+                                            AccumulationRenderer.GetPageCount(frozen.Accumulation, AnsiConsole.Profile.Width, Console.WindowHeight) - 1);
+                                    else renderer.ChangePage(delta);
+                                    redraw = true;
+                                }
                                 if (key == ConsoleKey.V && sampling.Current?.Accumulation.StartedAt is not null)
                                 { accumulatedView = !accumulatedView; redraw = true; }
                                 if (key == ConsoleKey.A && options.ProcessId is null && sampling.Current?.State != AccumulationState.Running)
                                 {
                                     await sampling.StartAccumulationAsync();
-                                    accumulatedView = true; paused = false; redraw = true;
+                                    accumulatedView = true; accumulatedPage = 0; paused = false; redraw = true;
                                 }
                                 if (key == ConsoleKey.S && options.ProcessId is null && sampling.Current?.State == AccumulationState.Running)
                                 {
@@ -122,7 +134,7 @@ public static class LiveMonitor
                     {
                         exportPending = null;
                         AnsiConsole.Clear();
-                        AnsiConsole.Write(AccumulationRenderer.Render(report));
+                        AnsiConsole.Write(AccumulationRenderer.Render(report, maxHeight: keyboard ? Console.WindowHeight : null));
                         await ExportDialogs.AccumulatedAsync(report, stop.Token); // Sampler continues while prompts are open.
                         AnsiConsole.Clear();
                         accumulatedView = false; paused = false; frozen = null;

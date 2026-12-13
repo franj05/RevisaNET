@@ -1,9 +1,11 @@
-{
-  "acc.help": "[bold]Application accumulation[/]: during global monitoring press [cyan]A[/] to start. [cyan]V[/] switches views. [cyan]S[/] stops accumulation only and offers to export the TOP 10 and all applications. Capture continues while you choose a file. Ranking uses accumulated download, then upload. Closed applications retain their bytes. A new accumulation starts from zero.\n[bold]Layout[/]: Dense uses the full window. In Settings choose Readable or adjust the classic-console font; Windows Terminal controls its own font.",
+﻿{
+  "acc.help": "[bold]Application accumulation[/]: during global monitoring press [cyan]A[/] to start. [cyan]V[/] switches views. [cyan]S[/] stops accumulation only and offers to export the TOP 30 and all applications. Capture continues while you choose a file. Ranking uses accumulated download, then upload. Closed applications retain their bytes. A new accumulation starts from zero.\n[bold]Layout[/]: Dense uses the full window. In Settings choose Readable or adjust the classic-console font; Windows Terminal controls its own font.",
+  "acc.page": "Page {0}/{1} · TOP {2} applications",
+  "acc.pageControls": "N/B Pages",
   "acc.runningToolbar": "ACCUMULATING · S STOP and export · V View accumulated",
   "acc.stoppedToolbar": "Accumulation stopped · A New accumulation · V View report",
   "acc.controlsRunning": "S STOP and export · V Live view · P Freeze · M Menu",
-  "acc.title": "TOP 10 · Accumulated usage by application",
+  "acc.title": "TOP 30 · Accumulated usage by application",
   "acc.application": "Application",
   "acc.download": "Downloaded",
   "acc.upload": "Uploaded",
@@ -24,7 +26,7 @@
   "acc.continue": "Continue monitoring without exporting",
   "acc.resumePrompt": "Press Enter to return to monitoring. Capture remains active.",
   "acc.chooseExport": "Which report would you like to export?",
-  "acc.exportAccumulated": "Last stopped accumulation (TOP 10 + all applications)",
+  "acc.exportAccumulated": "Last stopped accumulation (TOP 30 + all applications)",
   "acc.exportSample": "Latest process and connection sample",
   "acc.exportTitle": "RevisaNET {0} — Accumulated application report",
   "acc.period": "Started: {0} | Stopped: {1} | Duration: {2}",

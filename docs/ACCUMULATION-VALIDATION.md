@@ -1,5 +1,7 @@
 # Revisión independiente de acumulación y exportación
 
+> Informe histórico de v1.1.0 con TOP 10. Desde v1.1.1 se utiliza TOP 30; consulta [TOP30-VALIDATION.md](TOP30-VALIDATION.md).
+
 **Proyecto: Francisco Reyes (franj05)**
 
 **Revisor:** Evidence Collector. Fecha: 13 de diciembre de 2026.

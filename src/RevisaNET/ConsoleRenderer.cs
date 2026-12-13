@@ -21,11 +21,12 @@ public sealed class ConsoleRenderer(SecurityCheckerService security, bool demo, 
     private IRenderable BuildDense(NetworkSnapshot snapshot, SessionStatistics? statistics, bool paused, int width, int? maxHeight)
     {
         bool wide = width >= 120;
-        int nameWidth = wide ? Math.Clamp(width / 4, 24, 48) : 26;
+        int nameWidth = wide ? Math.Clamp(width / 4 - 4, 20, 44) : 20;
         var table = new Table().Border(TableBorder.Simple).Expand()
             .AddColumn(new TableColumn(T("column.process")).Width(nameWidth).Padding(0, 0).NoWrap())
             .AddColumn(new TableColumn(T("column.download")).RightAligned().Width(11).Padding(0, 1).NoWrap())
-            .AddColumn(new TableColumn(T("column.upload")).RightAligned().Width(11).Padding(0, 1).NoWrap()).AddColumn(new TableColumn("%").Width(5).Padding(0, 1).NoWrap());
+            .AddColumn(new TableColumn(T("column.upload")).RightAligned().Width(11).Padding(0, 1).NoWrap())
+            .AddColumn(new TableColumn(T("column.usage")).Width(wide ? 15 : 11).Padding(0, 1).NoWrap());
         if (wide) table.AddColumn(new TableColumn(T("column.destination")).Width(Math.Clamp(width / 4, 20, 48)).Padding(0, 0).NoWrap());
         table.AddColumn(new TableColumn(T("column.security")).Width(wide ? 20 : 16).Padding(0, 0).NoWrap());
         int available = Math.Max(1, ((maxHeight ?? AvailableHeight()) - 17
@@ -45,7 +46,7 @@ public sealed class ConsoleRenderer(SecurityCheckerService security, bool demo, 
             {
                 new Text(Clip(process.Name, Math.Max(5, nameWidth - process.ProcessId.ToString().Length - 5)) + $" [{process.ProcessId}]"),
                 new Text(FormatRate(process.DownloadBytesPerSecond)), new Text(FormatRate(process.UploadBytesPerSecond)),
-                new Text(process.Percent.ToString("0.0", RevisaNET.Localization.I18n.Culture))
+                UsageBar(process.Percent, wide ? 8 : 4)
             };
             if (wide) cells.Add(new Text(Clip(primary.Row.Connection.Key.RemoteAddress?.ToString() ?? T("common.localPort"), Math.Clamp(width / 4, 20, 48))));
             cells.Add(new Text(Clip(CompactLabel(primary.Risk), wide ? 20 : 16), new Style(primary.Risk.Status == SecurityStatus.Suspicious ? Color.Red
@@ -221,6 +222,13 @@ public sealed class ConsoleRenderer(SecurityCheckerService security, bool demo, 
     }
     public static string Protocol(int port, string protocol) => $"{port} ({protocol}{(port == 80 && protocol == "TCP" ? "/" + T("protocol.http") : port == 443 ? "/" + T(protocol == "UDP" ? "protocol.quic" : "protocol.https") : "")})";
     public static string FormatRate(double bytes) => $"{FormatBytes(bytes)}/s";
+    public static Markup UsageBar(double percent, int length = 6)
+    {
+        length = Math.Max(1, length);
+        double value = double.IsFinite(percent) ? Math.Clamp(percent, 0, 100) : 0;
+        int filled = value > 0 ? Math.Max(1, (int)Math.Round(value * length / 100)) : 0;
+        return new Markup($"[cyan]{new string('█', filled)}[/][grey]{new string('░', length - filled)}[/] {value.ToString("0.0", Culture)}%");
+    }
     public static string FormatBytes(double bytes) => bytes >= 1024 * 1024 * 1024 ? (bytes / (1024 * 1024 * 1024)).ToString("0.00", Culture) + " GB"
         : bytes >= 1024 * 1024 ? (bytes / (1024 * 1024)).ToString("0.00", Culture) + " MB" : (bytes / 1024).ToString("0.0", Culture) + " KB";
     private static string FormatDuration(TimeSpan value) => $"{(int)value.TotalHours:00}:{value.Minutes:00}:{value.Seconds:00}";

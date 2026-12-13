@@ -58,7 +58,7 @@ public sealed class TextReportExporterTests : IDisposable
     [Theory]
     [InlineData("es")]
     [InlineData("en")]
-    public void AccumulatedReportIncludesApplicationsOutsideTopTenAndUntruncatedNames(string language)
+    public void AccumulatedReportIncludesTopThirtyAndAllRemainingUntruncatedNames(string language)
     {
         I18n.SetLanguage(language);
         var report = AccumulatedReport();
@@ -66,6 +66,8 @@ public sealed class TextReportExporterTests : IDisposable
         foreach (var app in report.Rows) Assert.Contains(app.Name, text);
         Assert.Contains(report.Rows.Last().Name, text);
         Assert.Equal(2, Regex.Matches(text, Regex.Escape(report.Rows.First().Name)).Count);
+        Assert.Equal(2, Regex.Matches(text, Regex.Escape(report.Rows[29].Name)).Count);
+        Assert.Single(Regex.Matches(text, Regex.Escape(report.Rows[30].Name)));
         Assert.Single(Regex.Matches(text, Regex.Escape(report.Rows.Last().Name)));
         Assert.DoesNotContain('\u001b', text);
         Assert.Contains("fin-del-nombre-ñ", text);
