@@ -15,14 +15,16 @@ public sealed class ThreatListService
     public static IReadOnlyList<ThreatListSource> Sources { get; } = Array.AsReadOnly(new[]
     {
         new ThreatListSource("FireHOL", "firehol.txt", "https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/firehol_level1.netset"),
-        new ThreatListSource("IPsum / stamparm", "stamparm.txt", "https://raw.githubusercontent.com/stamparm/ipsum/master/levels/3.txt")
+        new ThreatListSource("IPsum / stamparm", "stamparm.txt", "https://raw.githubusercontent.com/stamparm/ipsum/master/levels/3.txt"),
+        new ThreatListSource("Emerging Threats", "emergingthreats.txt", "https://rules.emergingthreats.net/blockrules/compromised-ips.txt"),
+        new ThreatListSource("Blocklist.de", "blocklistde.txt", "https://lists.blocklist.de/lists/all.txt")
     });
     private sealed record Loaded(ThreatListStatus Status, PrefixIndex? Index);
     private Loaded[] loaded = [];
     private readonly SemaphoreSlim updateGate = new(1, 1);
     public string DirectoryPath { get; }
     public IReadOnlyList<ThreatListStatus> Status => Volatile.Read(ref loaded).Select(x => x.Status).ToArray();
-    public bool Complete => Volatile.Read(ref loaded) is { Length: 2 } files && files.All(x => x.Index is not null);
+    public bool Complete => Volatile.Read(ref loaded) is var files && files.Length == Sources.Count && files.All(x => x.Index is not null);
 
     public ThreatListService(string? directory = null)
     {
@@ -69,7 +71,9 @@ public sealed class ThreatListService
                     using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
                     timeout.CancelAfter(TimeSpan.FromSeconds(30));
                     var downloadToken = timeout.Token;
-                    using var response = await client.GetAsync(source.Url, HttpCompletionOption.ResponseHeadersRead, downloadToken);
+                    using var request = new HttpRequestMessage(HttpMethod.Get, source.Url);
+                    request.Headers.UserAgent.ParseAdd($"RevisaNET/{AppIdentity.Version}");
+                    using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, downloadToken);
                     response.EnsureSuccessStatusCode();
                     // Stream with a hard limit so an invalid remote response cannot exhaust memory.
                     await using var stream = await response.Content.ReadAsStreamAsync(downloadToken);

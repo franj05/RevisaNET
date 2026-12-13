@@ -3,7 +3,7 @@
 namespace RevisaNET;
 
 public sealed record ApplicationOptions(bool Demo = false, bool ShowAll = false, bool Dns = true,
-    bool Inventory = false, int? Samples = null, int? ProcessId = null, bool Dense = true)
+    bool Inventory = false, int? Samples = null, int? ProcessId = null, bool Dense = true, int AccumulationLimit = 30)
 {
     public static ApplicationOptions Parse(string[] args)
     {

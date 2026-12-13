@@ -8,10 +8,13 @@ public enum AccumulationState { Idle, Running, Stopped }
 public sealed record ApplicationTotal(string Key, string Name, long DownloadBytes, long UploadBytes, int ProcessCount);
 public sealed record AccumulationReport(DateTimeOffset? StartedAt, DateTimeOffset? StoppedAt, TimeSpan Elapsed,
     IReadOnlyList<ApplicationTotal> Rows, long TotalDownloadBytes, long TotalUploadBytes,
-    long LostEvents, string? Warning, bool Demo);
+    long LostEvents, string? Warning, bool Demo)
+{
+    public int RankingLimit { get; init; } = 30;
+}
 
 /// <summary>Stores application summaries, never packet histories or a UI-filtered/top-N subset.</summary>
-public sealed class AccumulationSession(Func<int, string, ProcessIdentity> resolve, bool demo = false)
+public sealed class AccumulationSession(Func<int, string, ProcessIdentity> resolve, bool demo = false, int rankingLimit = 30)
 {
     private sealed class Total(string key, string name)
     {
@@ -21,6 +24,7 @@ public sealed class AccumulationSession(Func<int, string, ProcessIdentity> resol
         public long Up;
         public readonly HashSet<string> Instances = new(StringComparer.Ordinal);
     }
+    private readonly int rankingLimit = rankingLimit > 0 ? rankingLimit : throw new ArgumentOutOfRangeException(nameof(rankingLimit));
     private readonly object gate = new();
     private readonly Dictionary<string, Total> applications = new(StringComparer.OrdinalIgnoreCase);
     private AccumulationState state;
@@ -98,7 +102,7 @@ public sealed class AccumulationSession(Func<int, string, ProcessIdentity> resol
             .ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Key, StringComparer.Ordinal).ToArray();
         var elapsed = startedAt is { } start && now > start ? now - start : TimeSpan.Zero;
         return new(startedAt, stoppedAt, elapsed, Array.AsReadOnly(rows), rows.Sum(x => x.DownloadBytes), rows.Sum(x => x.UploadBytes),
-            lostEvents, warning, demo);
+            lostEvents, warning, demo) { RankingLimit = rankingLimit };
     }
 
     private static long EstimatedBytes(double rate, TimeSpan interval)

@@ -8,16 +8,15 @@ namespace RevisaNET;
 
 public static class AccumulationRenderer
 {
-    public const int RankingLimit = 30;
     public static IRenderable Render(AccumulationReport report, bool paused = false, int page = 0, int? maxHeight = null)
         => new Responsive(width => Build(report, paused, width, page, maxHeight ?? AvailableHeight()));
 
     public static int GetPageCount(AccumulationReport report, int width, int height)
-        => Math.Max(1, (int)Math.Ceiling(Math.Min(RankingLimit, report.Rows.Count) / (double)PageSize(report, width, height)));
+        => Math.Max(1, (int)Math.Ceiling(Math.Min(report.RankingLimit, report.Rows.Count) / (double)PageSize(report, width, height)));
 
     private static int PageSize(AccumulationReport report, int width, int height)
         => Math.Clamp(height - (width < 110 ? 14 : 12) - (report.LostEvents > 0 ? 1 : 0)
-            - (report.Warning is null ? 0 : 1), 1, RankingLimit);
+            - (report.Warning is null ? 0 : 1), 1, report.RankingLimit);
 
     private static int AvailableHeight()
     {
@@ -41,7 +40,7 @@ public static class AccumulationRenderer
         int pageCount = GetPageCount(report, width, height);
         int currentPage = Math.Clamp(page, 0, pageCount - 1);
         int rank = currentPage * pageSize;
-        foreach (var app in report.Rows.Take(RankingLimit).Skip(rank).Take(pageSize))
+        foreach (var app in report.Rows.Take(report.RankingLimit).Skip(rank).Take(pageSize))
         {
             double percent = report.TotalDownloadBytes + report.TotalUploadBytes == 0 ? 0
                 : 100.0 * (app.DownloadBytes + app.UploadBytes) / (report.TotalDownloadBytes + report.TotalUploadBytes);
@@ -52,10 +51,10 @@ public static class AccumulationRenderer
         }
         var rows = new List<IRenderable>
         {
-            new Rule(T("acc.title")),
+            new Rule(T("acc.title", report.RankingLimit)),
             new Text(T(paused ? "acc.frozen" : report.StoppedAt is null ? "acc.running" : "acc.stopped") + (report.Demo ? " · " + T("acc.demo") : ""), new Style(Color.Cyan1)),
             table,
-            new Text(T("acc.page", currentPage + 1, pageCount, Math.Min(RankingLimit, report.Rows.Count)), new Style(Color.Grey)),
+            new Text(T("acc.page", currentPage + 1, pageCount, Math.Min(report.RankingLimit, report.Rows.Count)), new Style(Color.Grey)),
             new Text(T("acc.summary", ConsoleRenderer.FormatBytes(report.TotalDownloadBytes), ConsoleRenderer.FormatBytes(report.TotalUploadBytes), report.Elapsed.ToString("c"), report.Rows.Count)),
             new Text(T("acc.share"), new Style(Color.Grey)),
             new Text(T(report.StoppedAt is null ? "acc.controlsRunning" : "acc.controls") + (pageCount > 1 ? " · " + T("acc.pageControls") : ""), new Style(Color.Cyan1))

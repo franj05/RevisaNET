@@ -58,7 +58,7 @@ public static class TextReportExporter
                 text.AppendLine(string.Join('\t', Clean(row.Name), row.DownloadBytes, row.UploadBytes,
                     row.DownloadBytes + row.UploadBytes, row.ProcessCount, Clean(row.Key)));
         }
-        WriteRows(T("acc.title"), report.Rows.Take(AccumulationRenderer.RankingLimit));
+        WriteRows(T("acc.title", report.RankingLimit), report.Rows.Take(report.RankingLimit));
         WriteRows(T("acc.allApplications", report.Rows.Count), report.Rows);
         if (report.Warning is not null) text.AppendLine(Clean(report.Warning));
         return text.ToString();

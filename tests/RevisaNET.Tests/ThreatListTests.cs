@@ -11,11 +11,16 @@ public sealed class ThreatListTests : IDisposable
     public ThreatListTests()
     {
         Directory.CreateDirectory(directory);
+        File.WriteAllText(Path.Combine(directory, "emergingthreats.txt"), "198.51.100.10\n");
+        File.WriteAllText(Path.Combine(directory, "blocklistde.txt"), "198.51.100.11\n2001:db8:beef::1\n");
         File.WriteAllText(Path.Combine(directory, "firehol.txt"), "# comentario\n10.0.0.0/8\n203.0.113.128/25\n2001:db8:abcd::/48\n");
         File.WriteAllText(Path.Combine(directory, "stamparm.txt"), "193.47.62.152\n1.1.1.1/32 # inline\n2001:db8::1/128\n");
     }
 
     [Theory]
+    [InlineData("198.51.100.10", "Emerging Threats")]
+    [InlineData("198.51.100.11", "Blocklist.de")]
+    [InlineData("2001:db8:beef::1", "Blocklist.de")]
     [InlineData("10.2.3.4", "FireHOL")]
     [InlineData("203.0.113.128", "FireHOL")]
     [InlineData("203.0.113.255", "FireHOL")]
@@ -129,6 +134,37 @@ public sealed class ThreatListTests : IDisposable
         using var client = new HttpClient(new Handler(_ => new(HttpStatusCode.OK) { Content = new StringContent("8.8.4.4\n") }));
         Assert.All(await lists.UpdateAsync(httpClient: client), result => Assert.True(result.Success));
         Assert.NotNull(lists.Match(IPAddress.Parse("8.8.4.4")));
+    }
+
+    [Theory]
+    [InlineData("emergingthreats.txt")]
+    [InlineData("blocklistde.txt")]
+    public void MissingNewSourceMakesCoverageIncomplete(string file)
+    {
+        File.Delete(Path.Combine(directory, file));
+        var lists = new ThreatListService(directory);
+        Assert.False(lists.Complete);
+        Assert.Equal(4, lists.Status.Count);
+        Assert.Equal("IPsum / stamparm", lists.Match(IPAddress.Parse("193.47.62.152")));
+    }
+
+    [Fact]
+    public async Task UpdatesBothNewSourcesUsingTheirConfiguredUrls()
+    {
+        var requested = new List<string>();
+        using var client = new HttpClient(new Handler(request =>
+        {
+            requested.Add(request.RequestUri!.AbsoluteUri);
+            string body = request.RequestUri.Host == "rules.emergingthreats.net" ? "198.51.100.20\n"
+                : request.RequestUri.Host == "lists.blocklist.de" ? "198.51.100.21\n" : "198.51.100.22\n";
+            return new(HttpStatusCode.OK) { Content = new StringContent(body) };
+        }));
+        var lists = new ThreatListService(directory);
+        Assert.All(await lists.UpdateAsync(httpClient: client), r => Assert.True(r.Success));
+        Assert.Equal(ThreatListService.Sources.Select(s => s.Url), requested);
+        Assert.Equal("Emerging Threats", lists.Match(IPAddress.Parse("198.51.100.20")));
+        Assert.Equal("Blocklist.de", lists.Match(IPAddress.Parse("198.51.100.21")));
+        Assert.True(lists.Complete);
     }
 
     private sealed class Handler(Func<HttpRequestMessage, HttpResponseMessage> response) : HttpMessageHandler

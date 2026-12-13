@@ -16,3 +16,6 @@ La licencia MIT de RevisaNET se aplica al código original del proyecto. Los paq
 - **stamparm / IPsum**, archivo `list/stamparm.txt`: [fuente del archivo](https://raw.githubusercontent.com/stamparm/ipsum/master/levels/3.txt), [repositorio](https://github.com/stamparm/ipsum) y [licencia de origen](https://github.com/stamparm/ipsum/blob/master/LICENSE).
 
 Las listas se incluyen como datos externos y se actualizan desde sus fuentes; no se les asigna la licencia MIT del código de RevisaNET. La ausencia de una IP en ellas no garantiza seguridad.
+
+- **Emerging Threats**, archivo `list/emergingthreats.txt`: [fuente del archivo](https://rules.emergingthreats.net/blockrules/compromised-ips.txt).
+- **Blocklist.de**, archivo `list/blocklistde.txt`: [fuente del archivo](https://lists.blocklist.de/lists/all.txt).

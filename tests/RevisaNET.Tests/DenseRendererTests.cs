@@ -133,6 +133,40 @@ public sealed class DenseRendererTests
         Assert.Contains($"{visible} de 100 procesos", lastPage);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(10)]
+    [InlineData(50)]
+    [InlineData(100)]
+    public void ConfiguredRankingLimitControlsEveryPageAndExportWithoutDroppingTotals(int limit)
+    {
+        I18n.SetLanguage("es");
+        var session = new AccumulationSession((pid, name) => new($"pid:{pid}", name, $"pid:{pid}"), rankingLimit: limit);
+        var start = DateTimeOffset.UtcNow;
+        session.Start(start);
+        session.Add(new NetworkSnapshot(start, 0, 0, Enumerable.Range(1, 60).Select(i =>
+            new ProcessSnapshot(i, $"UniqueApp{i:000}END", 0, 0, 0, []) { IntervalDownloadBytes = 100 - i, IntervalUploadBytes = 1 }).ToArray()));
+        var report = session.Stop(start.AddSeconds(1));
+        Assert.Equal(limit, report.RankingLimit);
+        Assert.Equal(60, report.Rows.Count);
+        int visible = Math.Min(limit, 60);
+        int pages = AccumulationRenderer.GetPageCount(report, 120, 24);
+        var names = new List<string>();
+        for (int page = 0; page < pages; page++)
+        {
+            string text = Render(AccumulationRenderer.Render(report, page: page, maxHeight: 24), 120);
+            Assert.Contains($"TOP {limit}", text);
+            names.AddRange(Regex.Matches(text, @"UniqueApp\d{3}END").Select(m => m.Value));
+            Assert.Contains(ConsoleRenderer.FormatBytes(report.TotalDownloadBytes), text);
+        }
+        Assert.Equal(report.Rows.Take(visible).Select(r => r.Name), names);
+        string exported = TextReportExporter.BuildAccumulated(report);
+        Assert.Contains($"TOP {limit}", exported);
+        Assert.Equal(2, Regex.Matches(exported, report.Rows[visible - 1].Name).Count);
+        if (visible < 60) Assert.Single(Regex.Matches(exported, report.Rows[visible].Name));
+        Assert.Contains(report.Rows.Last().Name, exported);
+    }
+
     private static NetworkSnapshot ManyListeners()
     {
         var sockets = Enumerable.Range(0, 100).Select(index => new ConnectionInfo(

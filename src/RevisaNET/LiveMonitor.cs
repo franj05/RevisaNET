@@ -27,7 +27,7 @@ public static class LiveMonitor
             if (options.ProcessId is { } pid && !options.Demo && options.Samples != 1)
                 await MonitorApplication.PrintDetailsAsync(inspector, pid, stop.Token);
             var identity = new ProcessIdentityResolver();
-            var accumulation = new AccumulationSession(identity.Resolve, options.Demo);
+            var accumulation = new AccumulationSession(identity.Resolve, options.Demo, options.AccumulationLimit);
             var demoClock = Stopwatch.StartNew();
             int tick = 0;
             NetworkSnapshot Sample()

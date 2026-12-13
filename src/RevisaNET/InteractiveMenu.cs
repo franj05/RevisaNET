@@ -104,9 +104,17 @@ public static class InteractiveMenu
             var dns = T("settings.dns", T(options.Dns ? "settings.on" : "settings.off"));
             var duration = T("settings.duration", options.Samples is { } count ? count == 1 ? T("settings.countOne") : T("settings.count", count) : T("settings.continuous"));
             var density = T("display.profile", T(options.Dense ? "display.dense" : "display.readable"));
-            var choice = Choose(T("settings.choose"), dns, duration, density, T("display.font"), T("common.back"));
+            var accumulation = T("settings.accumulation", options.AccumulationLimit);
+            var choice = Choose(T("settings.choose"), dns, duration, accumulation, density, T("display.font"), T("common.back"));
             if (choice == T("common.back")) return options;
             if (choice == dns) options = options with { Dns = !options.Dns };
+            else if (choice == accumulation)
+            {
+                int limit = AnsiConsole.Prompt(new TextPrompt<int>(T("settings.accumulationPrompt"))
+                    .DefaultValue(options.AccumulationLimit).ValidationErrorMessage(T("settings.invalidNumber"))
+                    .Validate(value => value > 0 ? ValidationResult.Success() : ValidationResult.Error(T("settings.positive"))));
+                options = options with { AccumulationLimit = limit };
+            }
             else if (choice == density)
             {
                 options = options with { Dense = !options.Dense };
