@@ -11,8 +11,16 @@ public sealed class SessionStatistics
     public void Add(NetworkSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        if (snapshot.Processes.All(p => p.IntervalDownloadBytes is not null && p.IntervalUploadBytes is not null))
+        {
+            DownloadBytes += snapshot.Processes.Sum(p => p.IntervalDownloadBytes!.Value);
+            UploadBytes += snapshot.Processes.Sum(p => p.IntervalUploadBytes!.Value);
+            Elapsed += snapshot.Interval;
+            return;
+        }
         Add(snapshot, snapshot.Interval);
     }
+    public SessionStatistics Copy() => (SessionStatistics)MemberwiseClone();
     public void Add(NetworkSnapshot snapshot, TimeSpan interval)
     {
         ArgumentNullException.ThrowIfNull(snapshot);

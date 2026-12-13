@@ -24,8 +24,8 @@ Es evidencia del fallo visible en el equipo del usuario. No se ha generado una c
 
 ## Defectos confirmados antes de la reparación
 
-1. **Inicialización ETW:** `NetworkMonitorService` accedía a `session.Source.Kernel` antes de llamar `EnableKernelProvider`. El mismo constructor se utiliza para monitoreo global y filtrado por PID. Model QA Specialist revisa y corrige este orden.
-2. **Alertas locales:** `SecurityCheckerService.Get` consultaba las listas antes de clasificar la dirección. Un rango privado o loopback incluido por FireHOL se marcaba como peligroso. Las pruebas originales afirmaban expresamente ese comportamiento; deben actualizarse con la nueva política solicitada.
+1. **Inicialización ETW:** `NetworkMonitorService` accedía a `session.Source.Kernel` antes de llamar `EnableKernelProvider`. El mismo constructor se utiliza para monitoreo global y filtrado por PID. El código corregido habilita el proveedor una sola vez antes de acceder a `Source` y reinicia el reloj al terminar la inicialización.
+2. **Alertas locales:** `SecurityCheckerService.Get` consultaba las listas antes de clasificar la dirección. Un rango privado o loopback incluido por FireHOL se marcaba como peligroso. La implementación corregida identifica direcciones locales y asignadas antes de consultar las listas; también cubre multicast de enlace, broadcast y direcciones IPv4 mapeadas.
 3. **Exportación interna ausente:** no existía una opción de exportación en el menú. Redirigir el renderer interactivo no sería una sustitución suficiente, pues limita las filas por página y abrevia nombres/destinos.
 
 ## Comprobación de las rutas de captura sin elevación
@@ -41,4 +41,8 @@ Ambos terminaron con código **1**, mostrando la instrucción de abrir como Admi
 
 ## Estado de la revisión
 
-La verificación de las correcciones y la exportación se añadirá al finalizar las pruebas de la nueva implementación. No se declara validación ETW de extremo a extremo sin una ejecución elevada y transferencia controlada.
+El commit `3ca50e1` incluye las correcciones y un exportador UTF-8 independiente de la paginación. En la comprobación independiente con `dotnet test RevisaNET.sln -c Release --nologo` se observaron **90 pruebas correctas, 0 fallidas y 1 omitida** (91 en total). La omitida es `KernelCaptureStartsSamplesAndStopsAcrossConsecutiveSessions`, que requiere una sesión de Administrador y declara explícitamente ese motivo.
+
+`LocalRiskTests` comprueba que una lista de bloqueo total IPv4/IPv6 no convierte loopback, RFC1918, APIPA, CGNAT, enlace local, multicast local o broadcast en amenazas. También comprueba que `198.162.1.4` se trata como local si está asignada al equipo, sin excluir automáticamente `198.162.1.5` ni otras direcciones públicas.
+
+No se declara validación ETW de extremo a extremo sin una ejecución elevada y transferencia controlada. La nueva acumulación y la exportación concurrente se revisan en [ACCUMULATION-VALIDATION.md](ACCUMULATION-VALIDATION.md), por separado de esta reparación.

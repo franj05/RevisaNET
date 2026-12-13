@@ -7,7 +7,7 @@ La solución Release supera **66 pruebas**, sin errores ni omisiones. Las prueba
 Comprobaciones:
 
 - IP exacta, límites inclusivos de rangos CIDR IPv4 e IPv6, prefijos /0, /32 y /128 y direcciones IPv4 mapeadas.
-- Pertenencia a una lista tiene prioridad incluso para IPs privadas; la ausencia de coincidencia no implica seguridad.
+- La clasificación local tiene prioridad sobre las listas: privadas y loopback no se marcan como peligrosas. La ausencia de coincidencia no implica seguridad.
 - Los archivos reales proporcionados se copian a la salida y se cargan correctamente.
 - Fuentes ausentes o inválidas generan advertencia y permiten consultar la fuente restante.
 - Datos vacíos, HTML, prefijos inválidos y respuestas HTTP fallidas no reemplazan los archivos anteriores.

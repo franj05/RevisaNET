@@ -12,6 +12,7 @@ public static class InteractiveMenu
     public static async Task<int> RunAsync()
     {
         var options = new ApplicationOptions();
+        using var fonts = new ConsoleFontController();
         while (true)
         {
             AnsiConsole.Clear();
@@ -24,7 +25,7 @@ public static class InteractiveMenu
             switch (choice)
             {
                 case "menu.exit": return 0;
-                case "menu.settings": options = Configure(options); break;
+                case "menu.settings": options = Configure(options, fonts); break;
                 case "menu.lists": await UpdateListsAsync(); break;
                 case "menu.help": ShowHelp(); WaitForMenu(); break;
                 case "menu.language": ChooseLanguage(); break;
@@ -75,23 +76,26 @@ public static class InteractiveMenu
     private static async Task ExportLastAsync()
     {
         AnsiConsole.Clear();
+        if (MonitorApplication.LastAccumulation is { } accumulated)
+        {
+            var selection = Choose(T("acc.chooseExport"), T("acc.exportAccumulated"), T("acc.exportSample"), T("common.back"));
+            if (selection == T("common.back")) return;
+            if (selection == T("acc.exportAccumulated"))
+            {
+                await ExportDialogs.SaveAsync(path => TextReportExporter.ExportAccumulatedAsync(accumulated, path));
+                return;
+            }
+        }
         if (MonitorApplication.LastReport is not { } report)
         {
             AnsiConsole.WriteLine(T("export.empty"));
             return;
         }
         AnsiConsole.WriteLine(T("export.explanation"));
-        string path = AnsiConsole.Prompt(new TextPrompt<string>(T("export.path")).DefaultValue(TextReportExporter.DefaultPath()));
-        try
-        {
-            await TextReportExporter.ExportAsync(report, path);
-            AnsiConsole.Write(new Text(T("export.saved", Path.GetFullPath(path)), new Style(Color.Green)));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        { AnsiConsole.Write(new Text(T("export.failed", ex.Message), new Style(Color.Red))); }
+        await ExportDialogs.SaveAsync(path => TextReportExporter.ExportAsync(report, path));
     }
 
-    private static ApplicationOptions Configure(ApplicationOptions options)
+    private static ApplicationOptions Configure(ApplicationOptions options, ConsoleFontController fonts)
     {
         while (true)
         {
@@ -99,9 +103,23 @@ public static class InteractiveMenu
             AnsiConsole.Write(new Rule($"[cyan]{T("settings.title")}[/]"));
             var dns = T("settings.dns", T(options.Dns ? "settings.on" : "settings.off"));
             var duration = T("settings.duration", options.Samples is { } count ? count == 1 ? T("settings.countOne") : T("settings.count", count) : T("settings.continuous"));
-            var choice = Choose(T("settings.choose"), dns, duration, T("common.back"));
+            var density = T("display.profile", T(options.Dense ? "display.dense" : "display.readable"));
+            var choice = Choose(T("settings.choose"), dns, duration, density, T("display.font"), T("common.back"));
             if (choice == T("common.back")) return options;
             if (choice == dns) options = options with { Dns = !options.Dns };
+            else if (choice == density)
+            {
+                options = options with { Dense = !options.Dense };
+                if (options.Dense) fonts.Restore();
+                else if (!fonts.Apply(20)) { AnsiConsole.WriteLine(T("display.fontGuide")); WaitForMenu(); }
+            }
+            else if (choice == T("display.font"))
+            {
+                var size = Choose(T("display.font"), "16", "20", "24", T("display.restore"), T("common.back"));
+                if (size == T("display.restore")) fonts.Restore();
+                else if (int.TryParse(size, out int height) && !fonts.Apply(height))
+                { AnsiConsole.WriteLine(T("display.fontGuide")); WaitForMenu(); }
+            }
             else if (choice == duration)
             {
                 int countValue = AnsiConsole.Prompt(new TextPrompt<int>(T("settings.samples"))
@@ -140,7 +158,7 @@ public static class InteractiveMenu
         Console.ReadLine();
     }
 
-    public static void ShowHelp() => AnsiConsole.Write(new Panel(new Markup(T("help.body")))
+    public static void ShowHelp() => AnsiConsole.Write(new Panel(new Markup(T("help.body") + "\n\n" + T("acc.help")))
         .Header(T("help.title")).Border(BoxBorder.Rounded).BorderColor(Color.Cyan1));
 
     private static async Task UpdateListsAsync()

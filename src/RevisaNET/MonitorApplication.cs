@@ -19,92 +19,18 @@ public static class MonitorApplication
         return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
     }
 
-    public static async Task<SessionResult> RunAsync(ApplicationOptions options, bool fromMenu)
+    public static Task<SessionResult> RunAsync(ApplicationOptions options, bool fromMenu)
+        => LiveMonitor.RunAsync(options, fromMenu);
+
+    public static AccumulationReport? LastAccumulation { get; private set; }
+    internal static void Remember(MonitoringFrame frame, ApplicationOptions options)
     {
-        using var stop = new CancellationTokenSource();
-        ConsoleCancelEventHandler cancel = (_, e) => { e.Cancel = true; stop.Cancel(); };
-        Console.CancelKeyPress += cancel;
-        var inspector = new ProcessInspector();
-        try
-        {
-            if (options.Inventory) return new(await InventoryAsync(options, inspector, stop.Token));
-            if (!options.Demo && !IsAdministrator())
-            {
-                AnsiConsole.MarkupLine(T("monitor.admin"));
-                return new(1);
-            }
-            await using var security = new SecurityCheckerService(resolveDns: !options.Demo && options.Dns);
-            using var monitor = options.Demo ? null : new NetworkMonitorService(inspector);
-            var renderer = new ConsoleRenderer(security, options.Demo, options.ShowAll, options.ProcessId);
-            var statistics = new SessionStatistics();
-            if (options.ProcessId is { } livePid && !options.Demo && options.Samples != 1)
-                await PrintDetailsAsync(inspector, livePid, stop.Token);
-            bool paused = false;
-            bool returnedToMenu = false;
-            NetworkSnapshot? frozen = null;
-            NetworkSnapshot? latest = null;
-            int tick = 0;
-            bool keyboard = !Console.IsInputRedirected && !Console.IsOutputRedirected;
-
-            async Task LoopAsync(LiveDisplayContext? display)
-            {
-                var nextSample = System.Diagnostics.Stopwatch.StartNew();
-                while (!stop.IsCancellationRequested && (options.Samples is null || tick < options.Samples))
-                {
-                    await Task.Delay(100, stop.Token);
-                    if (keyboard)
-                    {
-                        while (Console.KeyAvailable)
-                        {
-                            var key = Console.ReadKey(true).Key;
-                            if (key is ConsoleKey.M or ConsoleKey.Q or ConsoleKey.Escape) { returnedToMenu = fromMenu; stop.Cancel(); break; }
-                            if (key == ConsoleKey.P)
-                            {
-                                paused = !paused;
-                                if (!paused) frozen = latest ?? frozen;
-                                if (frozen is not null && display is not null)
-                                { display.UpdateTarget(renderer.Render(frozen, statistics, paused)); display.Refresh(); }
-                            }
-                            if (key is ConsoleKey.N or ConsoleKey.B)
-                            {
-                                renderer.ChangePage(key == ConsoleKey.N ? 1 : -1);
-                                if (frozen is not null && display is not null)
-                                { display.UpdateTarget(renderer.Render(frozen, statistics, paused)); display.Refresh(); }
-                            }
-                        }
-                    }
-                    if (stop.IsCancellationRequested) break;
-                    if (nextSample.Elapsed < TimeSpan.FromSeconds(1)) continue;
-                    nextSample.Restart();
-                    if (monitor?.CaptureFailure is { } failure) throw new InvalidOperationException(T("monitor.interrupted", failure));
-                    var snapshot = options.Demo ? DemoData.Create(tick) : monitor!.Sample();
-                    if (!options.Demo && security.Warning is { } listWarning)
-                        snapshot = snapshot with { Warning = string.Join(" · ", new[] { snapshot.Warning, listWarning }.OfType<string>()) };
-                    latest = snapshot;
-                    statistics.Add(snapshot);
-                    LastReport = new(snapshot, statistics, options.Demo, false, options.ProcessId);
-                    tick++;
-                    if (paused && frozen is not null) continue;
-                    frozen = snapshot;
-                    var renderable = renderer.Render(snapshot, statistics, paused);
-                    if (display is null) AnsiConsole.Write(renderable);
-                    else { display.UpdateTarget(renderable); display.Refresh(); }
-                }
-            }
-
-            if (Console.IsOutputRedirected || options.Samples == 1) await LoopAsync(null);
-            else await AnsiConsole.Live(new Text(T("monitor.starting"))).AutoClear(false).StartAsync(ctx => LoopAsync(ctx));
-            if (options.ProcessId is { } pid && !options.Demo && options.Samples == 1 && !stop.IsCancellationRequested)
-                await PrintDetailsAsync(inspector, pid, stop.Token);
-            return new(0, returnedToMenu);
-        }
-        catch (OperationCanceledException) when (stop.IsCancellationRequested) { return new(0, fromMenu); }
-        catch (Exception ex)
-        { AnsiConsole.MarkupLine($"[red]{Markup.Escape(T("monitor.failed", ex.Message))}[/]"); return new(1); }
-        finally { Console.CancelKeyPress -= cancel; }
+        LastReport = new(frame.Snapshot, frame.Statistics.Copy(), options.Demo, false, options.ProcessId);
+        if (frame.State == AccumulationState.Stopped && frame.Accumulation.StartedAt is not null)
+            LastAccumulation = frame.Accumulation;
     }
 
-    private static async Task<int> InventoryAsync(ApplicationOptions options, ProcessInspector inspector, CancellationToken token)
+    internal static async Task<int> InventoryAsync(ApplicationOptions options, ProcessInspector inspector, CancellationToken token)
     {
         var result = new ConnectionTableReader().Read();
         var connections = result.Connections.Where(x => options.ProcessId is null || x.Key.ProcessId == options.ProcessId)
@@ -135,7 +61,7 @@ public static class MonitorApplication
         return result.Warning is null ? 0 : 1;
     }
 
-    private static async Task PrintDetailsAsync(ProcessInspector inspector, int pid, CancellationToken token)
+    internal static async Task PrintDetailsAsync(ProcessInspector inspector, int pid, CancellationToken token)
     {
         AnsiConsole.Write(new Rule($"[cyan]{T("process.title", pid)}[/]"));
         AnsiConsole.MarkupLine(T("process.modules"));

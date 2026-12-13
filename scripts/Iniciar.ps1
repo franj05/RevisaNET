@@ -2,7 +2,12 @@
 # SPDX-License-Identifier: MIT
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
-$executable = Join-Path $projectRoot 'artifacts\win-x64\RevisaNET.exe'
+$projectXml = [xml][IO.File]::ReadAllText((Join-Path $projectRoot 'src\RevisaNET\RevisaNET.csproj'))
+$appVersion = $projectXml.GetElementsByTagName('Version')[0].InnerText
+$executable = Join-Path $projectRoot ("artifacts\win-x64-v" + $appVersion + '\RevisaNET.exe')
+if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
+    $executable = Join-Path $projectRoot 'artifacts\win-x64\RevisaNET.exe'
+}
 if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
     throw 'Primero compila con .\scripts\Compilar.ps1'
 }

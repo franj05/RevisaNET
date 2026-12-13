@@ -20,12 +20,48 @@ public static class TextReportExporter
 
     public static async Task ExportAsync(ExportSnapshot report, string path, CancellationToken token = default)
     {
+        await WriteNewAsync(await BuildAsync(report), path, token);
+    }
+
+    public static Task ExportAccumulatedAsync(AccumulationReport report, string path, CancellationToken token = default)
+        => WriteNewAsync(BuildAccumulated(report), path, token);
+
+    private static async Task WriteNewAsync(string text, string path, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
         string fullPath = Path.GetFullPath(path);
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
-        string text = await BuildAsync(report);
-        await using var stream = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
-        await using var writer = new StreamWriter(stream, new UTF8Encoding(true));
-        await writer.WriteAsync(text.AsMemory(), token);
+        string temporary = Path.Combine(Path.GetDirectoryName(fullPath)!, ".RevisaNET-" + Guid.NewGuid().ToString("N") + ".tmp");
+        try
+        {
+            await File.WriteAllTextAsync(temporary, text, new UTF8Encoding(true), token);
+            token.ThrowIfCancellationRequested();
+            File.Move(temporary, fullPath, overwrite: false);
+        }
+        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+    }
+
+    public static string BuildAccumulated(AccumulationReport report)
+    {
+        var text = new StringBuilder();
+        text.AppendLine(T("acc.exportTitle", AppIdentity.Version));
+        text.AppendLine(T(report.Demo ? "export.demo" : "export.real"));
+        text.AppendLine(T("acc.period", report.StartedAt?.ToString("O") ?? "—", report.StoppedAt?.ToString("O") ?? "—", report.Elapsed));
+        text.AppendLine(T("acc.order"));
+        text.AppendLine(T("export.totals", ConsoleRenderer.FormatBytes(report.TotalDownloadBytes), ConsoleRenderer.FormatBytes(report.TotalUploadBytes), report.Elapsed));
+        text.AppendLine(T("export.lost", report.LostEvents));
+        void WriteRows(string title, IEnumerable<ApplicationTotal> rows)
+        {
+            text.AppendLine(); text.AppendLine(title);
+            text.AppendLine(string.Join('\t', T("acc.application"), T("acc.download"), T("acc.upload"), T("acc.total"), T("acc.processes"), T("acc.identity")));
+            foreach (var row in rows)
+                text.AppendLine(string.Join('\t', Clean(row.Name), row.DownloadBytes, row.UploadBytes,
+                    row.DownloadBytes + row.UploadBytes, row.ProcessCount, Clean(row.Key)));
+        }
+        WriteRows(T("acc.title"), report.Rows.Take(10));
+        WriteRows(T("acc.allApplications", report.Rows.Count), report.Rows);
+        if (report.Warning is not null) text.AppendLine(Clean(report.Warning));
+        return text.ToString();
     }
 
     public static async Task<string> BuildAsync(ExportSnapshot report)

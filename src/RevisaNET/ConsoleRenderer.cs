@@ -8,14 +8,63 @@ using Spectre.Console.Rendering;
 
 namespace RevisaNET;
 
-public sealed class ConsoleRenderer(SecurityCheckerService security, bool demo, bool showAll, int? detailPid)
+public sealed class ConsoleRenderer(SecurityCheckerService security, bool demo, bool showAll, int? detailPid, bool dense = false)
 {
     public int Page { get; private set; }
     private int lastPage;
     public void ChangePage(int delta) => Page = (int)Math.Clamp((long)Page + delta, 0, lastPage);
 
     public IRenderable Render(NetworkSnapshot snapshot, SessionStatistics? statistics = null, bool paused = false, int? maxHeight = null)
-        => new ResponsiveDashboard(width => Build(snapshot, statistics, paused, width, maxHeight));
+        => new ResponsiveDashboard(width => dense && detailPid is null
+            ? BuildDense(snapshot, statistics, paused, width, maxHeight) : Build(snapshot, statistics, paused, width, maxHeight));
+
+    private IRenderable BuildDense(NetworkSnapshot snapshot, SessionStatistics? statistics, bool paused, int width, int? maxHeight)
+    {
+        bool wide = width >= 120;
+        int nameWidth = wide ? Math.Clamp(width / 4, 24, 48) : 26;
+        var table = new Table().Border(TableBorder.Simple).Expand()
+            .AddColumn(new TableColumn(T("column.process")).Width(nameWidth).Padding(0, 0).NoWrap())
+            .AddColumn(new TableColumn(T("column.download")).RightAligned().Width(11).Padding(0, 1).NoWrap())
+            .AddColumn(new TableColumn(T("column.upload")).RightAligned().Width(11).Padding(0, 1).NoWrap()).AddColumn(new TableColumn("%").Width(5).Padding(0, 1).NoWrap());
+        if (wide) table.AddColumn(new TableColumn(T("column.destination")).Width(Math.Clamp(width / 4, 20, 48)).Padding(0, 0).NoWrap());
+        table.AddColumn(new TableColumn(T("column.security")).Width(wide ? 20 : 16).Padding(0, 0).NoWrap());
+        int available = Math.Max(1, ((maxHeight ?? AvailableHeight()) - 17
+            - (snapshot.Warning is null ? 0 : 2) - (snapshot.LostEvents > 0 ? 1 : 0)));
+        bool paginate = maxHeight is not null || !Console.IsOutputRedirected;
+        int pages = paginate ? Math.Max(1, (int)Math.Ceiling(snapshot.Processes.Count / (double)available)) : 1;
+        lastPage = pages - 1;
+        Page = Math.Clamp(Page, 0, lastPage);
+        var selected = paginate ? snapshot.Processes.Skip(Page * available).Take(available) : snapshot.Processes;
+        foreach (var process in selected)
+        {
+            var connections = process.Connections.Select(c => (Row: c, Risk: Result(c.Connection.Key.RemoteAddress)))
+                .OrderByDescending(x => Rank(x.Risk.Status)).ToArray();
+            if (connections.Length == 0) continue;
+            var primary = connections[0];
+            var cells = new List<IRenderable>
+            {
+                new Text(Clip(process.Name, Math.Max(5, nameWidth - process.ProcessId.ToString().Length - 5)) + $" [{process.ProcessId}]"),
+                new Text(FormatRate(process.DownloadBytesPerSecond)), new Text(FormatRate(process.UploadBytesPerSecond)),
+                new Text(process.Percent.ToString("0.0", RevisaNET.Localization.I18n.Culture))
+            };
+            if (wide) cells.Add(new Text(Clip(primary.Row.Connection.Key.RemoteAddress?.ToString() ?? T("common.localPort"), Math.Clamp(width / 4, 20, 48))));
+            cells.Add(new Text(Clip(CompactLabel(primary.Risk), wide ? 20 : 16), new Style(primary.Risk.Status == SecurityStatus.Suspicious ? Color.Red
+                : primary.Risk.Status == SecurityStatus.Local ? Color.Cyan1 : Color.Silver)));
+            table.AddRow(cells.ToArray());
+        }
+        var rows = new List<IRenderable>
+        {
+            new Rule(demo ? T("dashboard.demoTitle") : "RevisaNET"),
+            new Markup(T(paused ? "dashboard.paused" : "dashboard.live")), table,
+            new Text(T("dashboard.page", Page + 1, pages, Math.Min(available, Math.Max(0, snapshot.Processes.Count - Page * available)), snapshot.Processes.Count, T("common.processes"))),
+            Statistics(snapshot, statistics, width < 110)
+        };
+        if (snapshot.Warning is not null) rows.Add(new Text(snapshot.Warning, new Style(Color.Yellow)));
+        if (snapshot.LostEvents > 0) rows.Add(new Text(T("dashboard.lost", snapshot.LostEvents), new Style(Color.Red)));
+        rows.Add(new Text(T("dashboard.disclaimerCompact"), new Style(Color.Grey)));
+        rows.Add(new Markup(pages > 1 ? T("dashboard.controlsPages") : T("dashboard.controls")));
+        return new Rows(rows);
+    }
 
     private IRenderable Build(NetworkSnapshot snapshot, SessionStatistics? statistics, bool paused, int width, int? maxHeight)
     {
@@ -43,7 +92,7 @@ public sealed class ConsoleRenderer(SecurityCheckerService security, bool demo, 
         int reserved = 16 + (snapshot.LostEvents > 0 ? 1 : 0) + (snapshot.Warning is not null ? 2 : 0);
         bool paginate = maxHeight is not null || !Console.IsOutputRedirected;
         int rowHeight = detailPid is not null ? compact ? 7 : 6 : compact ? 2 : 3;
-        int processLimit = Math.Clamp((height - reserved) / rowHeight, 1, compact ? 6 : 10);
+        int processLimit = Math.Max(1, (height - reserved) / rowHeight);
         int totalRows = detailPid is not null ? selected.Sum(x => x.Connections.Count) : selected.Length;
         int pageCount = paginate ? Math.Max(1, (int)Math.Ceiling(totalRows / (double)processLimit)) : 1;
         lastPage = pageCount - 1;
