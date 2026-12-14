@@ -13,9 +13,11 @@ La licencia MIT de RevisaNET se aplica al código original del proyecto. Los paq
 ## Datos de amenazas
 
 - **FireHOL / blocklist-ipsets**, archivo `list/firehol.txt`: [fuente del archivo](https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/firehol_level1.netset) y [repositorio de origen](https://github.com/firehol/blocklist-ipsets). La lista agrega fuentes de terceros; conserva sus comentarios, atribuciones y condiciones de origen.
-- **stamparm / IPsum**, archivo `list/stamparm.txt`: [fuente del archivo](https://raw.githubusercontent.com/stamparm/ipsum/master/levels/3.txt), [repositorio](https://github.com/stamparm/ipsum) y [licencia de origen](https://github.com/stamparm/ipsum/blob/master/LICENSE).
+- **stamparm / IPsum**, archivo `list/stamparm.txt`: [fuente del archivo](https://raw.githubusercontent.com/stamparm/ipsum/master/ipsum.txt), [repositorio](https://github.com/stamparm/ipsum) y [licencia de origen](https://github.com/stamparm/ipsum/blob/master/LICENSE).
 
 Las listas se incluyen como datos externos y se actualizan desde sus fuentes; no se les asigna la licencia MIT del código de RevisaNET. La ausencia de una IP en ellas no garantiza seguridad.
 
 - **Emerging Threats**, archivo `list/emergingthreats.txt`: [fuente del archivo](https://rules.emergingthreats.net/blockrules/compromised-ips.txt).
 - **Blocklist.de**, archivo `list/blocklistde.txt`: [fuente del archivo](https://lists.blocklist.de/lists/all.txt).
+
+- **Team Cymru IPv6 Fullbogons**, archivo `list/bogons-ipv6.txt`: [fuente del archivo](https://www.team-cymru.org/Services/Bogons/fullbogons-ipv6.txt) y [proyecto Bogons](https://www.team-cymru.com/bogon-reference). Identifica espacio reservado o no asignado; conserva el encabezado original y las condiciones de su proveedor.

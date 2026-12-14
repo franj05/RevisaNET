@@ -27,6 +27,9 @@ public sealed class LocalRiskTests : IDisposable
     [InlineData("::ffff:127.0.0.1")]
     [InlineData("::ffff:192.168.1.4")]
     [InlineData("fe80::1%12")]
+    [InlineData("febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff%20")]
+    [InlineData("fc00::1")]
+    [InlineData("fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff")]
     [InlineData("fd12::1")]
     [InlineData("224.0.0.251")]
     [InlineData("239.255.255.250")]
@@ -48,6 +51,15 @@ public sealed class LocalRiskTests : IDisposable
         Assert.Equal(SecurityStatus.Local, checker.Get(IPAddress.Parse("::ffff:198.162.1.4")).Status);
         Assert.Equal(SecurityStatus.Suspicious, checker.Get(IPAddress.Parse("198.162.1.5")).Status);
         Assert.Equal(SecurityStatus.Suspicious, checker.Get(IPAddress.Parse("8.8.8.8")).Status);
+    }
+
+    [Fact]
+    public async Task ScopedPublicAddressAssignedToThisComputerMatchesWithoutItsInterfaceScope()
+    {
+        await using var checker = new SecurityCheckerService(new(directory), false, [IPAddress.Parse("2606:4700::1%20")]);
+        Assert.Equal(SecurityStatus.Local, checker.Get(IPAddress.Parse("2606:4700::1")).Status);
+        Assert.Equal(SecurityStatus.Local, checker.Get(IPAddress.Parse("2606:4700::1%3")).Status);
+        Assert.Equal(SecurityStatus.Suspicious, checker.Get(IPAddress.Parse("2606:4700::2")).Status);
     }
 
     public void Dispose() => Directory.Delete(directory, true);

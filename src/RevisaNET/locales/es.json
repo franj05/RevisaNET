@@ -1,4 +1,12 @@
-﻿{
+{
+  "inventory.visible": "Conexiones visibles: {0} de {1} (usa Ajustes para mostrar sockets inactivos).",
+  "settings.grouping": "Agrupar por nombre de ejecutable (desactivar para ver cada PID): {0}",
+  "settings.idle": "Mostrar TIME_WAIT y UDP abierto sin tráfico: {0}",
+  "common.applications": "aplicaciones",
+  "export.presentation": "Vista: {0} | Conexiones inactivas: {1}",
+  "export.idleShown": "incluidas",
+  "export.idleHidden": "TIME_WAIT y UDP abierto sin tráfico ocultos",
+  "help.presentation": "[bold]Agrupación[/]: se suman las instancias con el mismo nombre de ejecutable. Desactiva la agrupación en Ajustes para ver cada PID y usa Explorar un proceso para sus conexiones. TIME_WAIT y UDP abierto sin tráfico en el intervalo actual se ocultan; Ajustes permite mostrarlos. El inventario aplica el mismo filtro; sus totales incluyen todos los sockets. Los totales del equipo y acumulados usan la captura completa.",
   "settings.accumulation": "Procesos en acumulación: {0}",
   "settings.accumulationPrompt": "Cantidad de procesos a mostrar en acumulación:",
   "settings.positive": "Introduce un número mayor que cero.",
@@ -141,7 +149,7 @@
   "inventory.empty": "[grey]No hay conexiones para esta selección.[/]",
   "process.modules": "[bold]Módulos cargados[/] [grey](no se atribuyen bytes a cada DLL)[/]",
   "process.services": "[bold]Servicios alojados[/]",
-  "program.automation": "Compatibilidad para automatización: --demo --once --samples N --all --details PID --inventory --no-dns",
+  "program.automation": "Compatibilidad para automatización: --demo --once --samples N --all --details PID --inventory --no-dns --by-pid --show-idle",
   "menu.monitor": "1  Monitorear consumo en tiempo real",
   "menu.demo": "2  Probar con datos de demostración",
   "menu.inventory": "3  Consultar conexiones y puertos",

@@ -1,4 +1,12 @@
-﻿{
+{
+  "inventory.visible": "Visible connections: {0} of {1} (use Settings to show idle sockets).",
+  "settings.grouping": "Group by executable name (disable to see each PID): {0}",
+  "settings.idle": "Show idle TIME_WAIT and open UDP sockets: {0}",
+  "common.applications": "applications",
+  "export.presentation": "View: {0} | Idle connections: {1}",
+  "export.idleShown": "included",
+  "export.idleHidden": "idle TIME_WAIT and open UDP hidden",
+  "help.presentation": "[bold]Grouping[/]: instances sharing an executable name are summed. Disable grouping in Settings to see each PID and use Explore a process for its connections. TIME_WAIT and open UDP sockets without traffic in the current interval are hidden; Settings can show them. Inventory applies the same filter; its totals include all sockets. Computer totals and accumulation use the complete capture.",
   "settings.accumulation": "Processes in accumulation: {0}",
   "settings.accumulationPrompt": "Number of processes to display in accumulation:",
   "settings.positive": "Enter a number greater than zero.",
@@ -141,7 +149,7 @@
   "inventory.empty": "[grey]No connections match this selection.[/]",
   "process.modules": "[bold]Loaded modules[/] [grey](bytes are not attributed to individual DLLs)[/]",
   "process.services": "[bold]Hosted services[/]",
-  "program.automation": "Automation compatibility: --demo --once --samples N --all --details PID --inventory --no-dns",
+  "program.automation": "Automation compatibility: --demo --once --samples N --all --details PID --inventory --no-dns --by-pid --show-idle",
   "menu.monitor": "1  Monitor real-time usage",
   "menu.demo": "2  Try demonstration data",
   "menu.inventory": "3  View connections and ports",

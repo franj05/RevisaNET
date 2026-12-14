@@ -8,7 +8,8 @@ using Spectre.Console.Rendering;
 
 namespace RevisaNET;
 
-public sealed class ConsoleRenderer(SecurityCheckerService security, bool demo, bool showAll, int? detailPid, bool dense = false)
+public sealed class ConsoleRenderer(SecurityCheckerService security, bool demo, bool showAll, int? detailPid, bool dense = false,
+    bool groupByName = true, bool showIdle = false)
 {
     public int Page { get; private set; }
     private int lastPage;
@@ -20,6 +21,7 @@ public sealed class ConsoleRenderer(SecurityCheckerService security, bool demo, 
 
     private IRenderable BuildDense(NetworkSnapshot snapshot, SessionStatistics? statistics, bool paused, int width, int? maxHeight)
     {
+        var processes = ProcessView.Create(snapshot, groupByName, showIdle, detailPid);
         bool wide = width >= 120;
         int nameWidth = wide ? Math.Clamp(width / 4 - 4, 20, 44) : 20;
         var table = new Table().Border(TableBorder.Simple).Expand()
@@ -32,10 +34,10 @@ public sealed class ConsoleRenderer(SecurityCheckerService security, bool demo, 
         int available = Math.Max(1, ((maxHeight ?? AvailableHeight()) - 17
             - (snapshot.Warning is null ? 0 : 2) - (snapshot.LostEvents > 0 ? 1 : 0)));
         bool paginate = maxHeight is not null || !Console.IsOutputRedirected;
-        int pages = paginate ? Math.Max(1, (int)Math.Ceiling(snapshot.Processes.Count / (double)available)) : 1;
+        int pages = paginate ? Math.Max(1, (int)Math.Ceiling(processes.Count / (double)available)) : 1;
         lastPage = pages - 1;
         Page = Math.Clamp(Page, 0, lastPage);
-        var selected = paginate ? snapshot.Processes.Skip(Page * available).Take(available) : snapshot.Processes;
+        var selected = paginate ? processes.Skip(Page * available).Take(available) : processes;
         foreach (var process in selected)
         {
             var connections = process.Connections.Select(c => (Row: c, Risk: Result(c.Connection.Key.RemoteAddress)))
@@ -44,7 +46,7 @@ public sealed class ConsoleRenderer(SecurityCheckerService security, bool demo, 
             var primary = connections[0];
             var cells = new List<IRenderable>
             {
-                new Text(Clip(process.Name, Math.Max(5, nameWidth - process.ProcessId.ToString().Length - 5)) + $" [{process.ProcessId}]"),
+                new Text(Clip(process.Name, Math.Max(5, nameWidth - DensePid(process).Length - 1)) + " " + DensePid(process)),
                 new Text(FormatRate(process.DownloadBytesPerSecond)), new Text(FormatRate(process.UploadBytesPerSecond)),
                 UsageBar(process.Percent, wide ? 8 : 4)
             };
@@ -57,7 +59,7 @@ public sealed class ConsoleRenderer(SecurityCheckerService security, bool demo, 
         {
             new Rule(demo ? T("dashboard.demoTitle") : "RevisaNET"),
             new Markup(T(paused ? "dashboard.paused" : "dashboard.live")), table,
-            new Text(T("dashboard.page", Page + 1, pages, Math.Min(available, Math.Max(0, snapshot.Processes.Count - Page * available)), snapshot.Processes.Count, T("common.processes"))),
+            new Text(T("dashboard.page", Page + 1, pages, Math.Min(available, Math.Max(0, processes.Count - Page * available)), processes.Count, T(groupByName ? "common.applications" : "common.processes"))),
             Statistics(snapshot, statistics, width < 110)
         };
         if (snapshot.Warning is not null) rows.Add(new Text(snapshot.Warning, new Style(Color.Yellow)));
@@ -70,7 +72,8 @@ public sealed class ConsoleRenderer(SecurityCheckerService security, bool demo, 
     private IRenderable Build(NetworkSnapshot snapshot, SessionStatistics? statistics, bool paused, int width, int? maxHeight)
     {
         bool compact = width < 110;
-        var leader = snapshot.Processes.FirstOrDefault(x => x.DownloadBytesPerSecond + x.UploadBytesPerSecond > 0);
+        var processes = ProcessView.Create(snapshot, groupByName, showIdle, detailPid);
+        var leader = processes.FirstOrDefault(x => x.DownloadBytesPerSecond + x.UploadBytesPerSecond > 0);
         var rows = new List<IRenderable>
         {
             new Rule(demo ? T("dashboard.demoTitle") : "[cyan bold]RevisaNET[/]") { Justification = Justify.Left },
@@ -88,7 +91,7 @@ public sealed class ConsoleRenderer(SecurityCheckerService security, bool demo, 
         if (!compact) table.AddColumn(new TableColumn(T("column.destination")).Width(destinationWidth))
             .AddColumn(new TableColumn(T("column.port")).Width(protocolWidth));
         table.AddColumn(new TableColumn(T("column.security")).Width(18));
-        var selected = snapshot.Processes.Where(x => detailPid is null || x.ProcessId == detailPid).ToArray();
+        var selected = processes.ToArray();
         int height = maxHeight ?? AvailableHeight();
         int reserved = 16 + (snapshot.LostEvents > 0 ? 1 : 0) + (snapshot.Warning is not null ? 2 : 0);
         bool paginate = maxHeight is not null || !Console.IsOutputRedirected;
@@ -127,7 +130,7 @@ public sealed class ConsoleRenderer(SecurityCheckerService security, bool demo, 
         if (displayed.Length == 0)
             rows.Add(new Text(detailPid is null ? T("dashboard.noConnections") : T("dashboard.pidEmpty", detailPid), new Style(Color.Yellow)));
         if (paginate && totalRows > 0)
-            rows.Add(new Text(T("dashboard.page", Page + 1, pageCount, Math.Min(processLimit, totalRows - Page * processLimit), totalRows, T(detailPid is null ? "common.processes" : "common.connections")), new Style(Color.Silver)));
+            rows.Add(new Text(T("dashboard.page", Page + 1, pageCount, Math.Min(processLimit, totalRows - Page * processLimit), totalRows, T(detailPid is not null ? "common.connections" : groupByName ? "common.applications" : "common.processes")), new Style(Color.Silver)));
         else if (displayed.Length < selected.Length)
             rows.Add(new Text(T("dashboard.showing", displayed.Length, selected.Length), new Style(Color.Silver)));
         rows.Add(Statistics(snapshot, statistics, compact));
@@ -158,7 +161,7 @@ public sealed class ConsoleRenderer(SecurityCheckerService security, bool demo, 
             .Border(BoxBorder.Rounded).BorderColor(Color.Cyan1).Expand();
     }
 
-    private void AddRow(Table table, ProcessSnapshot process, ConnectionSnapshot connection, SecurityResult result,
+    private void AddRow(Table table, ProcessView process, ConnectionSnapshot connection, SecurityResult result,
         double percent, double down, double up, bool aggregate, bool compact, int nameWidth, int destinationWidth, int protocolWidth)
     {
         var key = connection.Connection.Key;
@@ -184,9 +187,9 @@ public sealed class ConsoleRenderer(SecurityCheckerService security, bool demo, 
         string color = result.Status switch { SecurityStatus.Suspicious => "red", SecurityStatus.Local => "cyan", SecurityStatus.NotListed => "silver", _ => "silver" };
         string label = CompactLabel(result);
         var state = new Markup($"{Markup.Escape(ShortState(connection.Connection.State))}\n[{color}]{Markup.Escape(label)}[/]");
-        var processCell = aggregate ? new Text($"{Clip(process.Name, nameWidth)}\nPID {process.ProcessId}")
-            : compact ? new Text($"{Clip(process.Name, nameWidth)}\nPID {process.ProcessId}\n{(key.RemoteAddress is null ? T("common.localPort") : new IPEndPoint(key.RemoteAddress, key.RemotePort).ToString())}\n{key.Protocol} · local:{key.LocalPort}")
-            : new Text($"{Clip(process.Name, nameWidth)}\nPID {process.ProcessId}");
+        var processCell = aggregate ? new Text($"{Clip(process.Name, nameWidth)}\n{Clip(process.PidLabel, nameWidth)}")
+            : compact ? new Text($"{Clip(process.Name, nameWidth)}\n{process.PidLabel}\n{(key.RemoteAddress is null ? T("common.localPort") : new IPEndPoint(key.RemoteAddress, key.RemotePort).ToString())}\n{key.Protocol} · local:{key.LocalPort}")
+            : new Text($"{Clip(process.Name, nameWidth)}\n{process.PidLabel}");
         var cells = new List<IRenderable> { processCell, new Markup(bar), new Text(FormatRate(down)), new Text(FormatRate(up)) };
         if (!compact)
         {
@@ -205,6 +208,8 @@ public sealed class ConsoleRenderer(SecurityCheckerService security, bool demo, 
         return new(T("risk.exampleService"), SecurityStatus.NotListed, T("risk.simulatedNotListed"));
     }
     private static int Rank(SecurityStatus status) => status switch { SecurityStatus.Suspicious => 3, _ => 0 };
+    private static string DensePid(ProcessView process) => process.ProcessIds.Count == 1
+        ? $"[{process.ProcessIds[0]}]" : $"[{process.ProcessIds.Count} PIDs]";
     private static string CompactLabel(SecurityResult result) => result.Status switch
     {
         SecurityStatus.Suspicious => result.Label == T("risk.simulatedDanger") ? T("risk.simulatedAlert") : T("risk.dangerous"),

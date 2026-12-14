@@ -23,7 +23,8 @@ public static class LiveMonitor
             { AnsiConsole.MarkupLine(T("monitor.admin")); return new(1); }
             await using var security = new SecurityCheckerService(resolveDns: !options.Demo && options.Dns);
             using var monitor = options.Demo ? null : new NetworkMonitorService(inspector);
-            var renderer = new ConsoleRenderer(security, options.Demo, options.ShowAll, options.ProcessId, options.Dense);
+            var renderer = new ConsoleRenderer(security, options.Demo, options.ShowAll, options.ProcessId, options.Dense,
+                options.GroupByName, options.ShowIdle);
             if (options.ProcessId is { } pid && !options.Demo && options.Samples != 1)
                 await MonitorApplication.PrintDetailsAsync(inspector, pid, stop.Token);
             var identity = new ProcessIdentityResolver();

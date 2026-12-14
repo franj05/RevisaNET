@@ -1,4 +1,4 @@
-﻿// RevisaNET · Francisco Reyes (franj05)
+// RevisaNET · Francisco Reyes (franj05)
 // SPDX-License-Identifier: MIT
 using System.Net;
 using RevisaNET.Models;
@@ -91,7 +91,7 @@ public sealed class RendererTests
         var statistics = new SessionStatistics();
         statistics.Add(snapshot);
         await using var service = new SecurityCheckerService(null, false);
-        var renderer = new ConsoleRenderer(service, true, false, null);
+        var renderer = new ConsoleRenderer(service, true, false, null, groupByName: false);
         using var output = new StringWriter();
         var console = AnsiConsole.Create(new AnsiConsoleSettings { Out = new AnsiConsoleOutput(output), Ansi = AnsiSupport.No });
         console.Profile.Width = width;
@@ -123,7 +123,7 @@ public sealed class RendererTests
             ? [template with { Connections = connections }]
             : Enumerable.Range(0, 12).Select(i => template with { ProcessId = 5000 + i }).ToArray() };
         await using var service = new SecurityCheckerService(null, false);
-        var renderer = new ConsoleRenderer(service, true, true, detail ? template.ProcessId : null);
+        var renderer = new ConsoleRenderer(service, true, true, detail ? template.ProcessId : null, groupByName: false);
         string Project()
         {
             using var output = new StringWriter();

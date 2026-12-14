@@ -105,9 +105,13 @@ public static class InteractiveMenu
             var duration = T("settings.duration", options.Samples is { } count ? count == 1 ? T("settings.countOne") : T("settings.count", count) : T("settings.continuous"));
             var density = T("display.profile", T(options.Dense ? "display.dense" : "display.readable"));
             var accumulation = T("settings.accumulation", options.AccumulationLimit);
-            var choice = Choose(T("settings.choose"), dns, duration, accumulation, density, T("display.font"), T("common.back"));
+            var grouping = T("settings.grouping", T(options.GroupByName ? "settings.on" : "settings.off"));
+            var idle = T("settings.idle", T(options.ShowIdle ? "settings.on" : "settings.off"));
+            var choice = Choose(T("settings.choose"), dns, duration, accumulation, density, grouping, idle, T("display.font"), T("common.back"));
             if (choice == T("common.back")) return options;
             if (choice == dns) options = options with { Dns = !options.Dns };
+            else if (choice == grouping) options = options with { GroupByName = !options.GroupByName };
+            else if (choice == idle) options = options with { ShowIdle = !options.ShowIdle };
             else if (choice == accumulation)
             {
                 int limit = AnsiConsole.Prompt(new TextPrompt<int>(T("settings.accumulationPrompt"))
@@ -166,7 +170,7 @@ public static class InteractiveMenu
         Console.ReadLine();
     }
 
-    public static void ShowHelp() => AnsiConsole.Write(new Panel(new Markup(T("help.body") + "\n\n" + T("acc.help")))
+    public static void ShowHelp() => AnsiConsole.Write(new Panel(new Markup(T("help.body") + "\n\n" + T("help.presentation") + "\n\n" + T("acc.help")))
         .Header(T("help.title")).Border(BoxBorder.Rounded).BorderColor(Color.Cyan1));
 
     private static async Task UpdateListsAsync()

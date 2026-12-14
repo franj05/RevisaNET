@@ -35,7 +35,7 @@ El menú requiere terminal interactiva. Con entrada o salida redirigida, la app 
 - **Explorar proceso:** conexiones de un PID, módulos accesibles y servicios alojados.
 - **Ajustes:** DNS, duración, perfil Denso/Legible y fuente en consola clásica. Todos los procesos están accesibles por páginas.
 - **Exportar listado a texto:** última muestra o último acumulado detenido, sin recortes por pantalla.
-- **Actualizar listas de IP peligrosas:** muestra carpeta, entradas y fecha de cada archivo y permite descargar las dos fuentes.
+- **Actualizar listas de IP peligrosas:** muestra carpeta, entradas y fecha de cada archivo y permite descargar las cinco fuentes.
 - **Ayuda:** interpretación de datos y controles.
 - **Idioma / Language:** permite elegir Español o English para toda la interfaz.
 - **Acerca de / About:** versión de la aplicación, información del autor Francisco Reyes (franj05), usuario de GitHub `franj05`, enlaces al perfil y repositorio y licencia MIT con enlace al texto completo. Los vínculos se pueden abrir en terminales que admitan hipervínculos; las URL también se muestran completas.
@@ -68,11 +68,13 @@ Después del listado aparecen velocidades totales actuales, datos acumulados baj
 
 Las conexiones incluyen sockets del inventario y flujos observados: no todas están establecidas. UDP no tiene estado ESTABLISHED; su destino se conoce al observar un datagrama. Una conexión cerrada entre muestras puede figurar como tráfico observado.
 
+Por defecto se ocultan `TIME_WAIT` y `UDP_ABIERTO` sin tr?fico durante la muestra actual. **Ajustes** o `--show-idle` permiten mostrarlos. El inventario conserva el listado completo internamente y aplica el mismo filtro visual; `--show-idle` permite consultar todos los sockets. Este filtro no modifica los totales de la sesi?n. El TXT conserva los PID de las conexiones y utiliza las opciones de la vista exportada. Para revisar tambi?n las alertas de conexiones inactivas, activa `--show-idle`.
+
 Las IPs sospechosas se destacan en rojo. Cuando un proceso tiene varias conexiones, una sospechosa tiene prioridad para que su alerta sea visible. El explorador permite consultar las demás conexiones.
 
 ## Listas locales y actualización
 
-La evaluación de destinos es completamente local: no necesita claves ni consulta APIs de reputación. Carga `list/firehol.txt`, `list/stamparm.txt`, `list/emergingthreats.txt` y `list/blocklistde.txt` al comenzar la sesión. Los archivos de `src/RevisaNET/list` se copian al compilar y publicar; la aplicación usa la carpeta `list` junto a su ejecutable, cuya ruta muestra el menú.
+La evaluación de destinos es completamente local: no necesita claves ni consulta APIs de reputación. Carga `list/firehol.txt`, `list/stamparm.txt`, `list/emergingthreats.txt`, `list/blocklistde.txt` y `list/bogons-ipv6.txt` al comenzar la sesión. Los archivos de `src/RevisaNET/list` se copian al compilar y publicar; la aplicación usa la carpeta `list` junto a su ejecutable, cuya ruta muestra el menú.
 
 - **IP PELIGROSA** en rojo: destino no local que coincide con una IP o rango CIDR de las listas. El detalle muestra la fuente.
 - **Red local:** loopback, direcciones privadas, enlace local, tráfico multicast local y direcciones asignadas al equipo. No se resaltan como peligrosas aunque FireHOL las incluya.
@@ -82,13 +84,18 @@ La evaluación de destinos es completamente local: no necesita claves ni consult
 En el menú elige **Actualizar listas de IP peligrosas → Descargar y actualizar**. Descarga únicamente estas fuentes completas:
 
 - [FireHOL level 1](https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/firehol_level1.netset).
-- [IPsum nivel 3, stamparm](https://raw.githubusercontent.com/stamparm/ipsum/master/levels/3.txt).
+- [IPsum completo, stamparm](https://raw.githubusercontent.com/stamparm/ipsum/master/ipsum.txt).
 - [Emerging Threats](https://rules.emergingthreats.net/blockrules/compromised-ips.txt).
 - [Blocklist.de](https://lists.blocklist.de/lists/all.txt).
+- [Team Cymru IPv6 Fullbogons](https://www.team-cymru.org/Services/Bogons/fullbogons-ipv6.txt).
 
 Cada descarga tiene un límite de 10 MB y tiempo de espera de 30 segundos. Se validan las IPs y prefijos, ignorando comentarios y líneas vacías; se rechaza una descarga vacía o con entradas inválidas. El archivo anterior se reemplaza solo después de validar y guardar el nuevo en un temporal. Si una fuente falla se conserva su archivo anterior; la otra puede actualizarse. Ctrl+C cancela. Los nuevos datos se aplican al siguiente monitoreo o inventario sin recompilar. No hay descargas automáticas al abrir o consultar destinos.
 
 Las listas pueden editarse manualmente: una IP o red CIDR IPv4/IPv6 por línea. La búsqueda usa un índice en memoria sin recorrer los archivos en cada refresco. La clasificación local tiene prioridad sobre FireHOL. `198.162.1.4` no es una dirección privada RFC1918: solo se considera local si está asignada al equipo; no se excluye todo su rango público.
+
+La fuente completa de IPsum contiene una direcci?n y una puntuaci?n por l?nea: se aceptan todas sus puntuaciones positivas, por lo que la cobertura y sensibilidad aumentan frente al anterior nivel 3. El formato admite listas mixtas IPv4/IPv6, rangos CIDR y comentarios `#` o `;` (incluido el formato de DROPv6, sin descargar Spamhaus autom?ticamente). Una fuente puede contener solo IPv4; el soporte IPv6 depende de los datos que publique.
+
+Bogons identifica espacio reservado o no asignado, no confirma malware. Una coincidencia se presenta con su fuente. Los destinos `::1`, `fe80::/10` y `fc00::/7` se clasifican como **Red local** antes de evaluar listas. Al analizar un endpoint textual se retiran corchetes, puerto y Scope ID para la comparaci?n; las direcciones nativas conservan el Scope ID necesario para identificar interfaces en la captura.
 
 DNS inverso sigue siendo opcional, asíncrono y solo sirve para mostrar nombres; no decide si una IP es peligrosa. Se desactiva en Ajustes. Ninguna IP destino se envía a servicios de reputación. La demostración mantiene alertas ficticias identificadas como simuladas.
 
@@ -147,7 +154,7 @@ En **Ajustes** puedes elegir **Legible** o ajustar la fuente clásica a 16, 20 o
 
 ## Alcance de la medición
 
-ETW proporciona bytes y PID, sin guardar PCAP ni inspeccionar contenido. HTTP/HTTPS/QUIC se infieren por puerto. Las DLL se enumeran como contexto sin atribuirles bytes propios. Los PID aparecen individualmente, incluidos subprocesos y svchost.
+ETW proporciona bytes y PID, sin guardar PCAP ni inspeccionar contenido. HTTP/HTTPS/QUIC se infieren por puerto. Las DLL se enumeran como contexto sin atribuirles bytes propios. La vista instant?nea agrupa los nombres de ejecutable por defecto; la vista por PID conserva subprocesos e instancias de svchost individuales.
 
 Los totales incluyen red local y bucle local y no equivalen necesariamente al tráfico facturado o a los contadores físicos. VPN, proxies, retransmisiones y offloading pueden cambiar la atribución. El inventario puede ir por detrás de conexiones breves. Las pérdidas ETW generan advertencias. La captura real requiere validación elevada; el entorno usado para las pruebas no dispone de esa elevación.
 
@@ -192,7 +199,7 @@ The menu requires an interactive terminal. When input or output is redirected, t
 - **Explore a process:** shows connections for a PID, accessible modules, and hosted services.
 - **Settings:** controls DNS, monitoring duration, Dense/Readable layout and classic-console font. All processes are accessible through pagination.
 - **Export process list to text:** saves the latest sample or stopped accumulation without screen clipping.
-- **Update dangerous IP lists:** displays each file's directory, entry count, and date, and lets you download all four sources.
+- **Update dangerous IP lists:** displays each file's directory, entry count, and date, and lets you download all five sources.
 - **Help:** explains the displayed information and controls.
 - **Idioma / Language:** lets you choose Español or English for the entire interface.
 - **About:** displays the application version, author Francisco Reyes (franj05), GitHub username `franj05`, profile and repository links, and the MIT license with a link to its full text. Links can be opened in terminals that support hyperlinks; the full URLs are also displayed.
@@ -219,17 +226,19 @@ The layout adapts to the terminal's width and height; narrow windows use a compa
 
 ## Process list and statistics
 
-Processes are sorted first by **Download**, then by **Upload**, and finally by PID. The usage bar represents the process's share of all observed computer traffic during the sample, including local network traffic: `(process download + process upload) / (total download + total upload)`. It does not represent a percentage of your internet plan's capacity.
+Executables are grouped by name (case-insensitive), adding traffic from their PIDs. Rows are sorted first by **Download**, then by **Upload**. Use **Settings** or `--by-pid` for individual PIDs, and `--details <PID>` for connection details. The usage bar represents the process's share of all observed computer traffic during the sample, including local network traffic: `(process download + process upload) / (total download + total upload)`. It does not represent a percentage of your internet plan's capacity.
 
 Below the list, the application shows current total transfer rates, accumulated downloaded and uploaded data, observed duration, processes, and connections, with TCP/UDP and connection-state breakdowns. Totals use the actual duration of each sample. Statistics cover the entire observed computer, even when the list shows only some processes or a single PID.
 
 Connections include inventory sockets and observed flows: not all are established connections. UDP does not have an ESTABLISHED state; its destination becomes known when a datagram is observed. A connection that closes between samples may appear as observed traffic.
 
+Idle `TIME_WAIT` and `UDP_ABIERTO` connections are hidden by default when they have no traffic in the current sample. Use **Settings** or `--show-idle` to display them. Port inventory retains all sockets internally and applies the same display filter; `--show-idle` shows every socket. Session totals are unaffected. Text reports retain connection PIDs and use the exported view options. Enable `--show-idle` to review alerts on idle connections too.
+
 Suspicious IPs are highlighted in red. When a process has multiple connections, a suspicious connection takes priority so its alert remains visible. Use the process explorer to inspect its other connections.
 
 ## Local lists and updates
 
-Destination assessment is entirely local: no keys or reputation API requests are required. The application loads `list/firehol.txt`, `list/stamparm.txt`, `list/emergingthreats.txt` and `list/blocklistde.txt` when a session starts. Files from `src/RevisaNET/list` are copied when building and publishing; the application uses the `list` directory next to its executable, whose path is shown in the menu.
+Destination assessment is entirely local: no keys or reputation API requests are required. The application loads `list/firehol.txt`, `list/stamparm.txt`, `list/emergingthreats.txt`, `list/blocklistde.txt` and `list/bogons-ipv6.txt` when a session starts. Files from `src/RevisaNET/list` are copied when building and publishing; the application uses the `list` directory next to its executable, whose path is shown in the menu.
 
 - **DANGEROUS IP** in red: a non-local destination matching an IP or CIDR range in either file. The detailed view identifies the source.
 - **Local network:** loopback, private, link-local, local multicast and addresses assigned to this computer are not flagged even when FireHOL contains them.
@@ -239,13 +248,16 @@ Destination assessment is entirely local: no keys or reputation API requests are
 From the menu, choose **Update dangerous IP lists → Download and update**. Only these complete sources are downloaded:
 
 - [FireHOL level 1](https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/firehol_level1.netset).
-- [IPsum level 3, stamparm](https://raw.githubusercontent.com/stamparm/ipsum/master/levels/3.txt).
+- [Full IPsum feed, stamparm](https://raw.githubusercontent.com/stamparm/ipsum/master/ipsum.txt).
 - [Emerging Threats](https://rules.emergingthreats.net/blockrules/compromised-ips.txt).
 - [Blocklist.de](https://lists.blocklist.de/lists/all.txt).
+- [Team Cymru IPv6 Fullbogons](https://www.team-cymru.org/Services/Bogons/fullbogons-ipv6.txt).
 
 Each download is limited to 10 MB with a 30-second timeout. IPs and prefixes are validated, ignoring comments and blank lines; empty downloads or those containing invalid entries are rejected. The previous file is replaced only after the new one has been validated and saved to a temporary file. If one source fails, its previous file is retained; the other source may still be updated. Ctrl+C cancels the operation. Updated data is used by the next monitoring or inventory session without rebuilding. No automatic downloads occur when opening the application or checking destinations.
 
 Lists can be edited manually: one IP address or IPv4/IPv6 CIDR network per line. Lookups use an in-memory index rather than scanning the files on every refresh. Local classification takes precedence over FireHOL. `198.162.1.4` is not an RFC1918 private address: it is considered local only when assigned to this computer; its entire public range is not excluded.
+
+The full IPsum feed includes an address and positive score per row; all scores are accepted, increasing coverage and sensitivity compared with the previous level 3 feed. Mixed IPv4/IPv6, CIDR, and `#` or `;` comments are supported, including DROPv6 syntax without automatically downloading Spamhaus. IPv6 coverage depends on what each source publishes. Bogons denotes reserved or unallocated space and does not confirm malware. Local IPv6 destinations (`::1`, `fe80::/10`, `fc00::/7`) take precedence over matches. Text endpoint normalization removes brackets, port and scope for matching while native capture addresses retain interface scope.
 
 Reverse DNS remains optional and asynchronous and is used only to display names; it does not determine whether an IP is dangerous. It can be disabled in Settings. No destination IPs are sent to reputation services. Demonstration mode retains fictional alerts clearly labeled as simulated.
 
@@ -304,7 +316,7 @@ In **Settings**, select **Readable** or adjust the classic-console font to 16, 2
 
 ## Measurement scope
 
-ETW provides byte counts and PIDs without storing PCAP files or inspecting content. HTTP/HTTPS/QUIC are inferred from ports. DLLs are listed as context without attributing individual byte counts to them. Each PID is shown separately, including child processes and svchost instances.
+ETW provides byte counts and PIDs without storing PCAP files or inspecting content. HTTP/HTTPS/QUIC are inferred from ports. DLLs are listed as context without attributing individual byte counts to them. The live view groups executable names by default; the PID view retains individual child processes and svchost instances.
 
 Totals include local network and loopback traffic and do not necessarily match billed traffic or physical interface counters. VPNs, proxies, retransmissions, and offloading can affect attribution. The inventory may lag behind short-lived connections. Lost ETW events generate warnings. Actual capture requires validation with elevated privileges; the environment used for testing did not have that elevation.
 

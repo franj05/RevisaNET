@@ -27,7 +27,7 @@ public sealed class DenseRendererTests
         var statistics = new SessionStatistics();
         statistics.Add(snapshot);
         await using var security = new SecurityCheckerService(resolveDns: false);
-        var renderer = new ConsoleRenderer(security, false, true, null, dense: true);
+        var renderer = new ConsoleRenderer(security, false, true, null, dense: true, groupByName: false);
         string text = Render(renderer.Render(snapshot, statistics, maxHeight: height), width);
         Assert.Contains("[8000]", text);
         Assert.Contains(language == "es" ? "Estadísticas" : "statistics", text);
@@ -90,7 +90,7 @@ public sealed class DenseRendererTests
         var key = new FlowKey(42, "TCP", IPAddress.Loopback, 40000, IPAddress.Parse("1.1.1.1"), 443);
         var snapshot = NetworkSnapshot.Create([new(key, 4096, 512)], [], TimeSpan.FromSeconds(1), _ => "Programa consumidor");
         await using var security = new SecurityCheckerService(resolveDns: false);
-        var renderer = new ConsoleRenderer(security, false, true, null, dense: true);
+        var renderer = new ConsoleRenderer(security, false, true, null, dense: true, groupByName: false);
         string text = Render(renderer.Render(snapshot, maxHeight: height), width);
         Assert.Contains("[42]", text);
         Assert.Contains(100.0.ToString("0.0", I18n.Culture) + "%", text);
@@ -124,7 +124,7 @@ public sealed class DenseRendererTests
         I18n.SetLanguage("es");
         var snapshot = ManyListeners();
         await using var security = new SecurityCheckerService(resolveDns: false);
-        var renderer = new ConsoleRenderer(security, false, true, null, dense: true);
+        var renderer = new ConsoleRenderer(security, false, true, null, dense: true, groupByName: false);
         Render(renderer.Render(snapshot, maxHeight: 24), 80);
         renderer.ChangePage(int.MaxValue);
         string lastPage = Render(renderer.Render(snapshot, maxHeight: 24), 80);

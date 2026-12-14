@@ -5,6 +5,18 @@ namespace RevisaNET.Tests;
 public sealed class ApplicationOptionsTests
 {
     [Fact]
+    public void PresentationDefaultsGroupExecutablesAndHideIdleSockets()
+    {
+        var defaults = ApplicationOptions.Parse([]);
+        Assert.True(defaults.GroupByName);
+        Assert.False(defaults.ShowIdle);
+        var expanded = ApplicationOptions.Parse(["--by-pid", "--show-idle", "--all"]);
+        Assert.False(expanded.GroupByName);
+        Assert.True(expanded.ShowIdle);
+        Assert.True(expanded.ShowAll);
+    }
+
+    [Fact]
     public void AutomationOptionsKeepSettingsAndZeroPid()
     {
         var options = ApplicationOptions.Parse(["--demo", "--all", "--no-dns", "--samples", "3", "--details", "0"]);

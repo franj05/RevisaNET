@@ -25,7 +25,8 @@ public static class MonitorApplication
     public static AccumulationReport? LastAccumulation { get; private set; }
     internal static void Remember(MonitoringFrame frame, ApplicationOptions options)
     {
-        LastReport = new(frame.Snapshot, frame.Statistics.Copy(), options.Demo, false, options.ProcessId);
+        LastReport = new(frame.Snapshot, frame.Statistics.Copy(), options.Demo, false, options.ProcessId)
+            { GroupByName = options.GroupByName, ShowIdle = options.ShowIdle };
         if (frame.State == AccumulationState.Stopped && frame.Accumulation.StartedAt is not null)
             LastAccumulation = frame.Accumulation;
     }
@@ -36,12 +37,13 @@ public static class MonitorApplication
         var connections = result.Connections.Where(x => options.ProcessId is null || x.Key.ProcessId == options.ProcessId)
             .OrderBy(x => x.Key.ProcessId).ThenBy(x => x.Key.LocalPort).ToArray();
         LastReport = new(NetworkSnapshot.Create([], connections, TimeSpan.FromSeconds(1), inspector.GetName, warning: result.Warning),
-            new SessionStatistics(), false, true, options.ProcessId);
+            new SessionStatistics(), false, true, options.ProcessId) { GroupByName = options.GroupByName, ShowIdle = options.ShowIdle };
+        var visible = connections.Where(c => options.ShowIdle || ProcessView.IsVisible(new(c, 0, 0))).ToArray();
         AnsiConsole.Write(new Rule($"[cyan]{T("inventory.title")}[/]"));
         await using var security = new SecurityCheckerService(resolveDns: false);
         var table = new Table().Border(TableBorder.Rounded).Expand().BorderColor(Color.Grey)
             .AddColumn(T("inventory.program")).AddColumn(T("inventory.local")).AddColumn(T("inventory.destination")).AddColumn(T("inventory.type")).AddColumn(T("inventory.state")).AddColumn(T("inventory.security"));
-        foreach (var row in connections)
+        foreach (var row in visible)
         {
             var key = row.Key;
             var risk = security.Get(key.RemoteAddress);
@@ -51,10 +53,11 @@ public static class MonitorApplication
                 new Text(key.Protocol), new Text(ConsoleRenderer.FriendlyState(row.State)), new Text(risk.Label, riskStyle));
         }
         AnsiConsole.Write(table);
+        AnsiConsole.WriteLine(T("inventory.visible", visible.Length, connections.Length));
         AnsiConsole.Write(new Panel(new Text(T("inventory.totals", connections.Length, connections.Count(x => x.Key.Protocol == "TCP"), connections.Count(x => x.Key.Protocol == "UDP"),
             connections.Select(x => x.Key.ProcessId).Distinct().Count(), connections.Count(x => x.State == "LISTENING"), connections.Count(x => x.State == "ESTABLISHED"))))
             .Header(T("inventory.statistics")).Border(BoxBorder.Rounded).BorderColor(Color.Cyan1));
-        if (connections.Length == 0) AnsiConsole.MarkupLine(T("inventory.empty"));
+        if (visible.Length == 0) AnsiConsole.MarkupLine(T("inventory.empty"));
         if (result.Warning is not null) AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(result.Warning)}[/]");
         if (security.Warning is { } warning) AnsiConsole.Write(new Text(warning, new Style(Color.Yellow)));
         if (options.ProcessId is { } pid) await PrintDetailsAsync(inspector, pid, token);

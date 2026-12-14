@@ -15,9 +15,10 @@ public sealed class ThreatListService
     public static IReadOnlyList<ThreatListSource> Sources { get; } = Array.AsReadOnly(new[]
     {
         new ThreatListSource("FireHOL", "firehol.txt", "https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/firehol_level1.netset"),
-        new ThreatListSource("IPsum / stamparm", "stamparm.txt", "https://raw.githubusercontent.com/stamparm/ipsum/master/levels/3.txt"),
+        new ThreatListSource("IPsum / stamparm", "stamparm.txt", "https://raw.githubusercontent.com/stamparm/ipsum/master/ipsum.txt"),
         new ThreatListSource("Emerging Threats", "emergingthreats.txt", "https://rules.emergingthreats.net/blockrules/compromised-ips.txt"),
-        new ThreatListSource("Blocklist.de", "blocklistde.txt", "https://lists.blocklist.de/lists/all.txt")
+        new ThreatListSource("Blocklist.de", "blocklistde.txt", "https://lists.blocklist.de/lists/all.txt"),
+        new ThreatListSource("Team Cymru Bogons IPv6", "bogons-ipv6.txt", "https://www.team-cymru.org/Services/Bogons/fullbogons-ipv6.txt")
     });
     private sealed record Loaded(ThreatListStatus Status, PrefixIndex? Index);
     private Loaded[] loaded = [];
@@ -39,7 +40,7 @@ public sealed class ThreatListService
             string path = Path.Combine(DirectoryPath, source.FileName);
             try
             {
-                var index = PrefixIndex.Parse(File.ReadAllText(path));
+                var index = PrefixIndex.Parse(File.ReadAllText(path), source.FileName == "stamparm.txt");
                 return new Loaded(new(source.Name, index.Count, File.GetLastWriteTimeUtc(path), null), index);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException)
@@ -53,6 +54,10 @@ public sealed class ThreatListService
         if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
         return Volatile.Read(ref loaded).FirstOrDefault(x => x.Index?.Contains(address) == true)?.Status.Name;
     }
+
+    /// <summary>Accepts address literals or displayed endpoints; matching ignores IPv6 interface scopes.</summary>
+    public string? MatchEndpoint(string? endpoint)
+        => IpAddressNormalizer.TryParse(endpoint, out var address) ? Match(address!) : null;
 
     public async Task<IReadOnlyList<ThreatListUpdate>> UpdateAsync(CancellationToken token = default, HttpClient? httpClient = null)
     {
@@ -86,7 +91,7 @@ public sealed class ThreatListService
                         content.Write(buffer, 0, read);
                     }
                     string text = System.Text.Encoding.UTF8.GetString(content.ToArray());
-                    var parsed = PrefixIndex.Parse(text);
+                    var parsed = PrefixIndex.Parse(text, source.FileName == "stamparm.txt");
                     string destination = Path.Combine(DirectoryPath, source.FileName);
                     temporary = Path.Combine(DirectoryPath, $".{source.FileName}.{Guid.NewGuid():N}.tmp");
                     await File.WriteAllTextAsync(temporary, text, downloadToken);
@@ -110,17 +115,23 @@ public sealed class ThreatListService
     {
         private readonly Dictionary<(bool V6, int Prefix), HashSet<UInt128>> networks = new();
         public int Count { get; private set; }
-        public static PrefixIndex Parse(string text)
+        public static PrefixIndex Parse(string text, bool allowScore = false)
         {
             var result = new PrefixIndex();
             int lineNumber = 0;
             foreach (string raw in text.Split('\n'))
             {
                 lineNumber++;
-                string line = raw.Trim().TrimStart('\uFEFF').Split('#')[0].Trim();
+                string line = raw.Trim().TrimStart('\uFEFF').Split(['#', ';'])[0].Trim();
                 if (line.Length == 0) continue;
+                string[] columns = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                if (columns.Length > 1 && (!allowScore || columns.Length != 2
+                    || !int.TryParse(columns[1], System.Globalization.NumberStyles.None,
+                        System.Globalization.CultureInfo.InvariantCulture, out int score) || score <= 0))
+                    throw new FormatException(T("lists.invalidIp", lineNumber));
+                line = columns[0];
                 string[] parts = line.Split('/');
-                if (parts.Length > 2 || !parts[0].Any(c => c is '.' or ':') || !IPAddress.TryParse(parts[0], out var address))
+                if (parts.Length > 2 || !IpAddressNormalizer.TryParseLiteral(parts[0], out var address))
                     throw new FormatException(T("lists.invalidIp", lineNumber));
                 bool v6 = address.AddressFamily == AddressFamily.InterNetworkV6;
                 int bits = v6 ? 128 : 32;

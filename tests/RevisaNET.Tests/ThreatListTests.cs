@@ -11,6 +11,7 @@ public sealed class ThreatListTests : IDisposable
     public ThreatListTests()
     {
         Directory.CreateDirectory(directory);
+        File.WriteAllText(Path.Combine(directory, "bogons-ipv6.txt"), "# Cymru fixture\n3000::/16\n");
         File.WriteAllText(Path.Combine(directory, "emergingthreats.txt"), "198.51.100.10\n");
         File.WriteAllText(Path.Combine(directory, "blocklistde.txt"), "198.51.100.11\n2001:db8:beef::1\n");
         File.WriteAllText(Path.Combine(directory, "firehol.txt"), "# comentario\n10.0.0.0/8\n203.0.113.128/25\n2001:db8:abcd::/48\n");
@@ -32,6 +33,7 @@ public sealed class ThreatListTests : IDisposable
     [InlineData("2001:db8:abce::1", null)]
     [InlineData("2001:db8::1", "IPsum / stamparm")]
     [InlineData("2001:db8::2", null)]
+    [InlineData("3000:abcd::1", "Team Cymru Bogons IPv6")]
     public void MatchesAddressesAndCidrBoundaries(string ip, string? source)
         => Assert.Equal(source, new ThreatListService(directory).Match(IPAddress.Parse(ip)));
 
@@ -82,6 +84,9 @@ public sealed class ThreatListTests : IDisposable
     [InlineData("# only comments")]
     [InlineData("1.2.3.4/33")]
     [InlineData("2001:db8::/129")]
+    [InlineData("1.2.3.4\tinvalid")]
+    [InlineData("1.2.3.4\t0")]
+    [InlineData("1.2.3.4\t1\textra")]
     [InlineData("<html>proxy error</html>")]
     public async Task InvalidDownloadsDoNotOverwriteEitherFile(string body)
     {
@@ -139,12 +144,13 @@ public sealed class ThreatListTests : IDisposable
     [Theory]
     [InlineData("emergingthreats.txt")]
     [InlineData("blocklistde.txt")]
+    [InlineData("bogons-ipv6.txt")]
     public void MissingNewSourceMakesCoverageIncomplete(string file)
     {
         File.Delete(Path.Combine(directory, file));
         var lists = new ThreatListService(directory);
         Assert.False(lists.Complete);
-        Assert.Equal(4, lists.Status.Count);
+        Assert.Equal(ThreatListService.Sources.Count, lists.Status.Count);
         Assert.Equal("IPsum / stamparm", lists.Match(IPAddress.Parse("193.47.62.152")));
     }
 
@@ -165,6 +171,43 @@ public sealed class ThreatListTests : IDisposable
         Assert.Equal("Emerging Threats", lists.Match(IPAddress.Parse("198.51.100.20")));
         Assert.Equal("Blocklist.de", lists.Match(IPAddress.Parse("198.51.100.21")));
         Assert.True(lists.Complete);
+    }
+
+    [Fact]
+    public void ParsesScoredMixedIpsumAndPreservesEquivalentIpv6Addresses()
+    {
+        File.WriteAllText(Path.Combine(directory, "stamparm.txt"),
+            "# IP number of lists\n2606:4700:0000::1\t10\n193.47.62.152 1\n2606:4700::1 2\n");
+        var lists = new ThreatListService(directory);
+        Assert.True(lists.Complete);
+        Assert.Equal(2, lists.Status.Single(s => s.Name == "IPsum / stamparm").Entries);
+        Assert.Equal("IPsum / stamparm", lists.MatchEndpoint("[2606:4700::1]:443"));
+        Assert.Equal("IPsum / stamparm", lists.MatchEndpoint("[2606:4700:0:0:0:0:0:1%20]:443"));
+        Assert.Equal("IPsum / stamparm", lists.MatchEndpoint("193.47.62.152:80"));
+    }
+
+    [Theory]
+    [InlineData("2606:4700:abcd::/48", "2606:4700:abcd:ffff:ffff:ffff:ffff:ffff", "2606:4700:abce::")]
+    [InlineData("2606:4700:abcd:1200::/56", "2606:4700:abcd:12ff:ffff:ffff:ffff:ffff", "2606:4700:abcd:1300::")]
+    [InlineData("2606:4700:abcd:1234::/64", "2606:4700:abcd:1234:ffff:ffff:ffff:ffff", "2606:4700:abcd:1235::")]
+    [InlineData("2606:4700:abcd:1234::1/128", "2606:4700:abcd:1234::1", "2606:4700:abcd:1234::2")]
+    public void MatchesIpv6NetworkBoundariesAndSemicolonComments(string network, string inside, string outside)
+    {
+        File.WriteAllText(Path.Combine(directory, "firehol.txt"), $"; DROP-style comment\n{network} ; reference\n");
+        var lists = new ThreatListService(directory);
+        Assert.True(lists.Complete);
+        Assert.Equal("FireHOL", lists.Match(IPAddress.Parse(inside)));
+        Assert.Null(lists.Match(IPAddress.Parse(outside)));
+    }
+
+    [Fact]
+    public void MappedIpv6PrefixesPreserveIpv4Semantics()
+    {
+        File.WriteAllText(Path.Combine(directory, "firehol.txt"), "::ffff:8.8.8.0/120\n");
+        var lists = new ThreatListService(directory);
+        Assert.True(lists.Complete);
+        Assert.Equal("FireHOL", lists.MatchEndpoint("[::ffff:8.8.8.255]:443"));
+        Assert.Null(lists.MatchEndpoint("8.8.9.0:443"));
     }
 
     private sealed class Handler(Func<HttpRequestMessage, HttpResponseMessage> response) : HttpMessageHandler

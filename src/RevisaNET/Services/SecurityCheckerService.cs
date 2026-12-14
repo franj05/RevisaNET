@@ -31,14 +31,14 @@ public sealed class SecurityCheckerService : IAsyncDisposable
         this.resolveDns = resolveDns;
         this.localAddresses = (localAddresses ?? NetworkInterface.GetAllNetworkInterfaces()
             .SelectMany(n => n.GetIPProperties().UnicastAddresses).Select(a => a.Address))
-            .Select(a => a.IsIPv4MappedToIPv6 ? a.MapToIPv4() : a).ToHashSet();
+            .Select(IpAddressNormalizer.Normalize).ToHashSet();
         workers = Enumerable.Range(0, 2).Select(_ => Task.Run(WorkerAsync)).ToArray();
     }
 
     public SecurityResult Get(IPAddress? address)
     {
         if (address is null) return new(null, SecurityStatus.Special, T("common.noRemote"));
-        if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
+        address = IpAddressNormalizer.Normalize(address);
         // Local traffic is not a threat merely because FireHOL includes bogon/private ranges.
         if (localAddresses.Contains(address) || ClassifyAddress(address) == AddressKind.Local)
             return new(null, SecurityStatus.Local, T("risk.local"));
